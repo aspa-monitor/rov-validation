@@ -133,8 +133,10 @@ held by Example Telecom"). Only the **registrant organisation's name** is kept: 
   labels compare), not a customer's assignment inside it. NIR-pool delegations are left out.
 - `prefixes`: `{"<finding prefix>": "<block CIDR>"}`, to find a prefix's holder name.
 
-`name` is `null` when the registrant is not an organisation or RDAP gives none. Names are looked up again after 7
-days and dropped when no open finding has needed them for 7 days. Each registry is asked in its own thread, one
+`name` is the registrant organisation (`src` `rdap`); without one, the first line of the object's description when
+it looks like a name, i.e. has no digits, e-mail or web address (`src` `rdap_descr`: APNIC objects without an
+organisation carry the holder's name there). `null` when neither gives one; those are asked again after a day. Names
+are looked up again after 7 days and dropped when no open finding has needed them for 7 days. Each registry is asked in its own thread, one
 request at a time (0.2 s apart), at most 300 requests and 75 s a run, with no more requests after 3 failures; the rest
 wait for the next run. The whole step never takes more than 100 s, even if a server stalls. A failed lookup keeps the
 cached name. Counts per registry in the manifest: `counts.names` (`wanted`, `looked_up`, `errors`, `named`,

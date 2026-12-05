@@ -2,7 +2,9 @@
 
 For the portal (the signed-in /account/ page first): "announced by AS64511, held by Example Telecom", "the prefix's
 holder is Example Ltd". Only the registrant organisation's name is kept: an RDAP entity with role "registrant" and
-vCard kind "org". Contacts (people, roles, e-mail, phone, address) are never read into the cache.
+vCard kind "org" (src "rdap"); without one, the first line of the object's description when it looks like a name
+(src "rdap_descr": APNIC objects without an organisation carry the holder's name there). Contacts (people, roles,
+e-mail, phone, address) are never read into the cache.
 
   - ASes: every AS of an open finding (origin, `asns`, VRP ASes, upstreams), looked up as RDAP autnum at the RIR that
     delegated it (NRO stats). An APNIC NIR-pool AS takes REx's holder name when REx has one.
@@ -33,6 +35,7 @@ RDAP = {"afrinic": "https://rdap.afrinic.net/rdap", "apnic": "https://rdap.apnic
         "arin": "https://rdap.arin.net/registry", "lacnic": "https://rdap.lacnic.net/rdap",
         "ripencc": "https://rdap.db.ripe.net"}
 NAMES_MAX_AGE = timedelta(days=7)
+NAMES_MAX_AGE_NONE = timedelta(days=1)   # an answer without a name is asked again sooner
 NAMES_KEEP = timedelta(days=7)
 NAMES_MAX_LOOKUPS = 300        # per registry per run
 NAMES_BUDGET = 75.0            # seconds per registry per run (registries run in parallel)
@@ -62,6 +65,32 @@ def registrant_org(doc: dict) -> str | None:
         if props.get("kind") == "org" and isinstance(fn, str) and fn.strip():
             return " ".join(fn.split())[:NAMES_MAX_LEN]
     return None
+
+
+def description_name(doc: dict) -> str | None:
+    """First line of the object's description (whois descr), when it looks like a name: no digits (street numbers,
+    postcodes, phone numbers), no e-mail or web address. APNIC objects without an organisation carry the holder's
+    name there."""
+    for r in doc.get("remarks") or []:
+        if (r.get("title") or "").lower() != "description":
+            continue
+        lines = [x for x in (r.get("description") or []) if isinstance(x, str) and x.strip()]
+        if not lines:
+            return None
+        line = " ".join(lines[0].split())
+        if any(c.isdigit() for c in line) or "@" in line or "http" in line.lower() or len(line) < 3:
+            return None
+        return line[:NAMES_MAX_LEN]
+    return None
+
+
+def name_of(doc: dict) -> tuple[str | None, str]:
+    """(name, src): the registrant organisation, else the description's first line."""
+    name = registrant_org(doc)
+    if name:
+        return name, "rdap"
+    name = description_name(doc)
+    return (name, "rdap_descr") if name else (None, "rdap")
 
 
 def read_cache(path: Path) -> dict:
@@ -140,7 +169,8 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
         st, start = stats[reg], time.monotonic()
         for section, key, kind, query in jobs[reg]:
             e = entries[section].get(key)
-            if e is not None and t - datetime.fromisoformat(e["checked"]) < NAMES_MAX_AGE:
+            if e is not None and t - datetime.fromisoformat(e["checked"]) < (NAMES_MAX_AGE if e.get("name")
+                                                                              else NAMES_MAX_AGE_NONE):
                 continue
             if get is None:
                 continue
@@ -152,7 +182,7 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
                 time.sleep(pause)
             st["looked_up"] += 1
             try:
-                name = registrant_org(get(reg, kind, query))
+                name, src = name_of(get(reg, kind, query))
             except Exception as exc:   # network, HTTP (404 too), JSON: keep what we had
                 st["errors"] += 1
                 print(f"RDAP {reg} {kind}/{query}: {exc}")
@@ -160,7 +190,7 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
             with lock:
                 if closed.is_set():
                     return
-                entries[section][key] = {"name": name, "rir": reg, "src": "rdap", "checked": now}
+                entries[section][key] = {"name": name, "rir": reg, "src": src, "checked": now}
 
     threads = [threading.Thread(target=work, args=(r,), daemon=True) for r in RDAP if jobs[r]]
     deadline = time.monotonic() + budget + NAMES_GRACE
@@ -184,7 +214,7 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
             if k in used[section]:
                 v = {**v, "used": now}
                 s = stats.get(v.get("rir"))
-                if s is not None and v.get("src") == "rdap":
+                if s is not None and v.get("src", "").startswith("rdap"):
                     s["named" if v.get("name") else "no_name"] += 1
             if t - datetime.fromisoformat(v.get("used", v["checked"])) < NAMES_KEEP:
                 keep[k] = v

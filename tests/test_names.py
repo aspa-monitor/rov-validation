@@ -45,6 +45,12 @@ class TestNames(unittest.TestCase):
         self.assertEqual(names.registrant_org(ORG), "Example Telecom Ltd")
         self.assertIsNone(names.registrant_org(PERSON))       # a person's name is never taken
         self.assertIsNone(names.registrant_org({}))
+        descr = lambda *lines: {"remarks": [{"title": "remarks", "description": ["x"]},
+                                            {"title": "description", "description": list(lines)}]}
+        self.assertEqual(names.name_of(descr("Sify  Limited", "Chennai 600002")), ("Sify Limited", "rdap_descr"))
+        self.assertEqual(names.name_of(descr("No.31,Jin-rong Street", "Beijing")), (None, "rdap"))   # an address
+        self.assertEqual(names.name_of(descr("noc@example.net")), (None, "rdap"))
+        self.assertEqual(names.name_of({**ORG, **descr("Other")}), ("Example Telecom Ltd", "rdap"))  # org first
 
     def test_block_of(self):
         self.assertEqual(names.block_of(self.h, "192.0.2.128/25"), ("apnic", "192.0.2.0/24"))
