@@ -49,7 +49,11 @@ def make_inputs(d: Path, hour: int, routes: list[tuple[str, str]], vrps=VRPS):
     with bz2.open(d / "20261101.as-rel2.txt.bz2", "wt") as f:
         f.write("# test\n3356|64500|-1|bgp\n3356|64501|-1|bgp\n3356|64502|-1|bgp\n")
     (d / "nro-delegated-stats").write_text("2|nro|20261205|3|19821213|20261204|+0000\n"
-                                           "apnic|IN|asn|64500|3|20200101|assigned|x|e-stats\n")
+                                           "apnic|IN|asn|64500|1|20200101|assigned|H0|e-stats\n"
+                                           "apnic|IN|asn|64501|1|20200101|assigned|H1|e-stats\n"
+                                           "apnic|IN|asn|64502|1|20200101|assigned|H2|e-stats\n"
+                                           "apnic|IN|asn|64999|1|20200101|assigned|H1|e-stats\n"
+                                           "apnic|IN|ipv4|198.51.100.0|256|20200101|assigned|H1|e-stats\n")
 
 
 BASE = [("192.0.0.0/22", "3356 64500"), ("198.51.100.0/24", "3356 64501"), ("203.0.113.0/24", "3356 64502"),
@@ -77,6 +81,11 @@ class TestRun(unittest.TestCase):
             m1, m2, m3 = manifests
             self.assertEqual(m1["counts"]["routes_by_state"], {"invalid": 1, "notfound": 1, "valid": 3})
             self.assertEqual(m1["counts"]["invalid_by_reason"], {"asn": 1})
+            # AS64999 announces 198.51.100.0/25 against AS64501's ROA; both ASes have the holder of the prefix
+            self.assertEqual(m1["counts"]["invalid_by_holder_check"], {"sibling_as": 1})
+            with gzip.open(t / "out1" / "rov_invalids.json.gz", "rt") as f:
+                inv = json.load(f)["invalid_routes"][0]
+            self.assertEqual((inv["same_holder"], inv["roa_holder"], inv["holder_check"]), (True, True, "sibling_as"))
             self.assertEqual(m1["counts"]["alerts"]["open_by_kind"], {"invalid": 1})   # seeded
 
             with gzip.open(t / "out1" / "rov_routes.tsv.gz", "rt") as f:
@@ -104,6 +113,9 @@ class TestRun(unittest.TestCase):
             self.assertEqual(n3["open_by_asn"]["64500"]["counts"], {"forged": 1})
             self.assertEqual(n3["open_by_asn"]["64501"]["counts"], {"invalid": 1})   # VRP holder of the /25
             self.assertEqual(n3["open_by_asn"]["64999"]["items"][0]["prefix"], "198.51.100.0/25")
+            self.assertEqual(n3["open_by_asn"]["64999"]["items"][0]["holder_check"], "sibling_as")
+            open_inv = next(r for r in a3["open"] if r["kind"] == "invalid")
+            self.assertEqual(open_inv["holder_check"], "sibling_as")
             self.assertIn("rov_notify", m3["files"])
 
             with gzip.open(t / "out3" / "loose_roas.json.gz", "rt") as f:

@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from pipeline.rov import alerts, loose
+from pipeline.rov import alerts, holders as holders_mod, loose
 from pipeline.rov.prefixes import parse
 from pipeline.rov.timefmt import now_ist
 from pipeline.rov.validate import Routes, VrpIndex, state
@@ -91,7 +91,8 @@ def notify_doc(doc: dict) -> dict:
             e = by_asn.setdefault(a, {"counts": {}, "items": []})
             e["counts"][r["kind"]] = e["counts"].get(r["kind"], 0) + 1
             if len(e["items"]) < NOTIFY_ITEMS:
-                e["items"].append({k: r[k] for k in ("kind", "prefix", "origin", "reason", "feeds", "since")
+                e["items"].append({k: r[k] for k in ("kind", "prefix", "origin", "reason", "holder_check", "feeds",
+                                                         "since")
                                    if k in r} | ({"vrps": r["vrps"][:2]} if r.get("vrps") else {}))
     return {"schema_version": doc["schema_version"], "generated_at": doc["generated_at"], "as_of": doc["as_of"],
             "run_key": doc["run_key"], "feeds_total": doc["feeds_total"], "seeded_at": doc.get("seeded_at"),
@@ -124,6 +125,7 @@ def main() -> None:
     caida_date = caida.name.split(".")[0]
     nro = i / "nro-delegated-stats"
     delegations = read_delegations(nro)
+    holders = holders_mod.Holders.read(nro)
     neighbours = read_caida_neighbours(caida)
     vrps = VrpIndex.read(i / "vrps.tsv.gz")
     vrps_by_ta = vrps.counts_by_ta()
@@ -133,6 +135,7 @@ def main() -> None:
         "caida_file": f"{caida_date}.as-rel2",
         "caida_citation": CAIDA_CITATION.format(date=f"{caida_date[:4]}-{caida_date[4:6]}"),
         "nro_stats_line": nro.open().readline().strip(),
+        "holder_registries": sorted(holders_mod.REGISTRIES),
     }
 
     # --- ROV of every (prefix, origin) in every feed
@@ -179,14 +182,17 @@ def main() -> None:
 
     # --- invalid routes in detail
     invalids = []
+    by_holder_check = Counter()
     for (prefix, origin), (st, detail) in states.items():
         if st != "invalid":
             continue
         afi, net, plen = parse(prefix)
         cov = vrps.covering(afi, net, plen)
         m = routes.mask[(prefix, origin)]
+        labels = holders_mod.classify(holders, prefix, origin, detail, sorted({v.asn for v in cov}))
+        by_holder_check[labels["holder_check"]] += 1
         invalids.append({
-            "prefix": prefix, "origin": origin, "reason": detail, **info(origin),
+            "prefix": prefix, "origin": origin, "reason": detail, **info(origin), **labels,
             "vrps": sorted({tuple(v.brief()) for v in cov}),
             "feeds": [feeds[fi] for fi in range(len(feeds)) if m >> fi & 1],
             "upstreams": sorted(routes.ups.get((prefix, origin), ())),
@@ -212,7 +218,8 @@ def main() -> None:
         candidates[k] = {"kind": "invalid", "prefix": r["prefix"], "origin": r["origin"], "asns": asns,
                          "reason": r["reason"], "vrps": r["vrps"], "as0": any(v[0] == 0 for v in r["vrps"]),
                          "feeds": len(r["feeds"]), "feed_names": r["feeds"], "upstreams": r["upstreams"],
-                         "rir": r["rir"], "cc": r["cc"]}
+                         "rir": r["rir"], "cc": r["cc"],
+                         **{x: r[x] for x in ("same_holder", "roa_holder", "holder_check") if x in r}}
     if prev_routes is not None:
         for key, (st, detail) in states.items():
             prefix, origin = key
@@ -228,7 +235,8 @@ def main() -> None:
                 ups = routes.ups.get(key, set())
                 known = neighbours.get(origin, set()) | aspa_providers.get(origin, set()) | \
                     routes.origin_ups.get(origin, set())
-                unknown = sorted(u for u in ups if u not in known)
+                # an upstream with the same registry holder as the origin is its own other AS, not a stranger
+                unknown = sorted(u for u in ups if u not in known and not holders.same_asns(u, origin))
                 if unknown:
                     afi, net, plen = parse(prefix)
                     match = [v.brief() for v in vrps.covering(afi, net, plen)
@@ -288,6 +296,7 @@ def main() -> None:
         "routes": len(states), "routes_by_state": dict(sorted(by_state.items())),
         "feed_entries_by_state": dict(sorted(entries_by_state.items())),
         "invalid_by_reason": dict(sorted(invalid_by_reason.items())),
+        "invalid_by_holder_check": dict(sorted(by_holder_check.items())),
         "invalid_by_feed": dict(sorted(invalid_by_feed.items())),
         "no_origin_entries": routes.no_origin, "vrps": len(vrps.vrps), "vrps_by_ta": vrps_by_ta,
         "loose": loose_counts,

@@ -40,7 +40,8 @@ Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing s
   is a known neighbour of an origin. Cite as: The CAIDA AS Relationships Dataset, <month used>,
   https://www.caida.org/catalog/datasets/as-relationships/ (CAIDA's
   [Acceptable Use Agreement](https://www.caida.org/about/legal/aua/public_aua/) applies; the file is not republished).
-- **Registry and country of each ASN:** the NRO combined delegation stats.
+- **Registry and country of each ASN, and resource holders:** the NRO combined delegation stats (its opaque holder
+  IDs, for the holder labels below; APNIC only for now).
 
 ## Method
 A VRP (ASN, prefix, maxLength) **covers** a route when the route's prefix is inside the VRP's prefix. The route is
@@ -71,6 +72,32 @@ feeds first. Each entry:
 | `feeds` | ris-routing-data source names carrying the route |
 | `upstreams` | ASes seen receiving the route directly from the origin |
 | `aspa` | whether the origin has an ASPA |
+| `same_holder`, `roa_holder`, `holder_check` | holder labels, see below |
+
+### Holder labels (APNIC)
+Every allocated / assigned record in the NRO stats carries an opaque ID of the registry account that holds it, the
+same for all IPv4, IPv6 and AS numbers of one account. Comparing IDs says whether two resources belong to one
+organisation, without names (`pipeline/rov/holders.py`):
+- `same_holder`: the holder of the prefix (the delegation, or the delegations without gap, that contain it) is the
+  holder of the origin AS. `true` / `false` / `null` (unknown).
+- `roa_holder` (reason `asn` only): the origin has the same holder as an AS named in a covering VRP (AS0 excluded).
+- `holder_check`, one word for alert texts:
+
+| `holder_check` | Meaning | Suggested text |
+|---|---|---|
+| `length` | the ROA names this AS, but not this prefix length | "The ROA allows only shorter prefixes: add this prefix or raise maxLength" |
+| `sibling_as` | the ROA names another AS of the same holder | "Announced from another AS of the same holder: add this AS to the ROA or announce from the AS in it" |
+| `same_holder` | the holder announces its own space, the ROA names someone else's AS (or AS0) | "Same holder: likely an outdated ROA" |
+| `different_holder` | the origin is not the prefix's holder, and the ROA does not name an AS of the origin's holder | "Different holder: please check" |
+| `unknown` | not decidable | no extra text |
+
+`unknown` covers: a prefix or AS outside APNIC (other registries come later), a prefix not delegated or spanning
+holders, and the national registries' pools. Some IDs are not one organisation but an NIR's pool holding the AS
+numbers (and older blocks) of many unrelated members: JPNIC, KRNIC, TWNIC, CNNIC, IDNIC, VNNIC and IRINN, each one
+ID (found by sampling the ASNs of the IDs with the most ASNs through APNIC RDAP). They never count as a match.
+Caveats: the holder is the registry's account holder (usually an LIR), so an ISP's customer announcing part of the
+ISP's block is `different_holder` with a perfectly normal setup; the words above stay neutral for that reason. In
+`forged`, an upstream with the same holder as the origin counts as known (the holder's own other AS).
 
 ## loose_roas.json.gz
 With a VRP (AS X, prefix P, maxLength M) and M longer than P, ROV accepts any prefix inside P up to length M with
@@ -116,7 +143,7 @@ Plain JSON, times in IST. Each run compares this hour's results with the previou
 
 | Field | Meaning |
 |---|---|
-| `open` | findings open now: `kind`, `prefix`, `origin`, `asns`, `feeds`, `rir`, `cc`, `since`, plus per kind `reason`, `vrps`, `as0`, `feed_names`, `upstreams` (invalid); `vrps`, `upstreams`, `unknown_upstreams`, `feed_names`, `aspa` (forged) |
+| `open` | findings open now: `kind`, `prefix`, `origin`, `asns`, `feeds`, `rir`, `cc`, `since`, plus per kind `reason`, `vrps`, `as0`, `feed_names`, `upstreams`, `same_holder`, `roa_holder`, `holder_check` (invalid); `vrps`, `upstreams`, `unknown_upstreams`, `feed_names`, `aspa` (forged) |
 | `events` | newest first, last 14 days: the finding's fields plus `id`, `type` (`opened` / `cleared`), `at` (run time), `as_of` (routing data), `feeds_total`, and `reason` and `since` when cleared. `id` = `<kind>\|<prefix>\|<origin>\|<type>\|<YYYYMMDDHHMM of as_of>` |
 | `pending` | counters of findings on their way to opening or clearing (internal state) |
 | `run`, `counts` | this run's `opened`, `cleared`, `waiting`, `feeds_changed`, `rpki_unstable`, `failed_repositories`, `unusual`; totals `open`, `open_by_kind`, `open_asns`, `events` |
@@ -124,8 +151,8 @@ Plain JSON, times in IST. Each run compares this hour's results with the previou
 
 **`rov_notify.json`** is a small copy for the alerts Worker (its free plan allows little CPU per run):
 `schema_version`, `generated_at`, `as_of`, `run_key`, `feeds_total`, `seeded_at`, the `events` of the last 3 days, and
-`open_by_asn`: `{"<asn>": {counts: {kind: n}, items: [first 3 open findings: kind, prefix, origin, reason, feeds,
-since, vrps (first 2)]}}` for every AS in an open finding's `asns`.
+`open_by_asn`: `{"<asn>": {counts: {kind: n}, items: [first 3 open findings: kind, prefix, origin, reason,
+holder_check, feeds, since, vrps (first 2)]}}` for every AS in an open finding's `asns`.
 
 Nothing about subscribers is stored in this project.
 
