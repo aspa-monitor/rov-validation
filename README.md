@@ -42,7 +42,7 @@ Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing s
   https://www.caida.org/catalog/datasets/as-relationships/ (CAIDA's
   [Acceptable Use Agreement](https://www.caida.org/about/legal/aua/public_aua/) applies; the file is not republished).
 - **Registry and country of each ASN, and resource holders:** the NRO combined delegation stats (its opaque holder
-  IDs, for the holder labels below; APNIC only for now).
+  IDs, for the holder labels below; all five RIRs).
 - **Real holders of NIR members' ASNs:** APNIC [REx](https://rex.apnic.net), see Holder labels.
 
 ## Method
@@ -76,10 +76,11 @@ feeds first. Each entry:
 | `aspa` | whether the origin has an ASPA |
 | `same_holder`, `roa_holder`, `holder_check` | holder labels, see below |
 
-### Holder labels (APNIC)
+### Holder labels
 Every allocated / assigned record in the NRO stats carries an opaque ID of the registry account that holds it, the
 same for all IPv4, IPv6 and AS numbers of one account. Comparing IDs says whether two resources belong to one
-organisation, without names (`pipeline/rov/holders.py`):
+organisation, without names (`pipeline/rov/holders.py`). All five RIRs (AFRINIC, APNIC, ARIN, LACNIC, RIPE NCC) are
+used; each registry makes its own IDs, so IDs are only compared within one registry:
 - `same_holder`: the holder of the prefix (the delegation, or the delegations without gap, that contain it) is the
   holder of the origin AS. `true` / `false` / `null` (unknown).
 - `roa_holder` (reason `asn` only): the origin has the same holder as an AS named in a covering VRP (AS0 excluded).
@@ -93,11 +94,14 @@ organisation, without names (`pipeline/rov/holders.py`):
 | `different_holder` | the origin is not the prefix's holder, and the ROA does not name an AS of the origin's holder | "Different holder: please check" |
 | `unknown` | not decidable | no extra text |
 
-`unknown` covers: a prefix or AS outside APNIC (other registries come later), a prefix not delegated or spanning
-holders, and the national registries' pools. Some IDs are not one organisation but an NIR's pool holding the AS
+`unknown` covers: a prefix and an AS (or the origin and the ROA's AS) from two different registries, as one
+organisation has unrelated IDs in each; a prefix or AS not delegated, or a prefix spanning holders; and the APNIC
+national registries' pools. Some IDs are not one organisation but an NIR's pool holding the AS
 numbers (and older blocks) of many unrelated members: JPNIC, KRNIC, TWNIC, CNNIC, IDNIC, VNNIC and IRINN, each one
 ID, plus JPNIC's own account, which holds 133.0.0.0/8 and other blocks used by many Japanese organisations (found by
-sampling the IDs with the most ASNs through APNIC RDAP and those with the most IPv4 space through APNIC REx).
+sampling the IDs with the most ASNs through APNIC RDAP and those with the most IPv4 space through APNIC REx). The
+same check of the other four RIRs found no pools: their largest IDs are single organisations, and LACNIC's national
+registries' members (NIC.br, NIC Mexico) each have their own ID.
 
 **APNIC REx for NIR members' ASNs.** REx knows, from APNIC's own NIR data, the real holder of most ASNs that the
 stats list under an NIR pool (JPNIC, KRNIC, TWNIC, CNNIC, VNNIC, IRINN; not IDNIC, which stays one pool there too).
@@ -110,8 +114,9 @@ answer; if there is none the ASN stays unknown. REx being down never fails a run
 **holders_rex.json**: `schema_version`, `generated_at`, `source`, and `asns`: `{"<asn>": {id, nir, name, checked,
 used}}` (`name` is REx's holder name; `checked` when it was looked up, `used` when a run last needed it). Counts per
 run in the manifest: `counts.rex` (`wanted`, `looked_up`, `errors`, `resolved`, `still_pooled`, `waiting`). They never count as a match.
-Caveats: the holder is the registry's account holder (usually an LIR), so an ISP's customer announcing part of the
-ISP's block is `different_holder` with a perfectly normal setup; the words above stay neutral for that reason. In
+Caveats: the holder is the registry's account holder (usually an LIR; at ARIN the Org ID), so an ISP's customer
+announcing part of the ISP's block is `different_holder` with a perfectly normal setup; the words above stay neutral
+for that reason. In
 `forged`, an upstream with the same holder as the origin counts as known (the holder's own other AS).
 
 ## loose_roas.json.gz

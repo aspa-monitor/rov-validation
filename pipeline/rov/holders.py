@@ -4,14 +4,21 @@ Each allocated / assigned record in the stats carries an opaque holder ID that i
 ASN record of one registry account. Comparing those IDs tells whether the origin of a route and the holder of its
 prefix are one organisation, without names.
 
+Holder IDs are kept as "<registry>:<ID>" (e.g. "apnic:A91A7381"), as each registry makes its own IDs.
+
 Limits:
-  - Only registries in REGISTRIES are compared (APNIC for now); anything else is "unknown" (None).
+  - Only registries in REGISTRIES are compared; anything else is "unknown" (None).
+  - IDs of two different registries are never compared (None, not "different"): one organisation holding an AS from
+    one registry and a prefix from another has two unrelated IDs.
   - The ID is the registry's account holder (usually an LIR): an ISP's customer using part of the ISP's block shows
     up as a different holder from the block's owner.
   - Some IDs are a national registry's pool, not one organisation: every AS (and older block) of many unrelated NIR
     members sits under it. Those are listed in POOL_IDS and treated as unknown. Found 2026-12-05 by sampling ASNs of
     the IDs with the most ASNs through APNIC RDAP (each sample named a different organisation under the NIR's IRT),
     and the IDs with the most IPv4 space through APNIC REx (JPNIC's own account holds 133.0.0.0/8 for many users).
+    The same check of ARIN, RIPE NCC, LACNIC and AFRINIC (IDs with the most ASNs, sampled through their RDAP) found
+    no pools: ARIN's and RIPE's largest are single organisations, and LACNIC's NIR members (NIC.br, NIC Mexico) each
+    have their own ID.
 
 APNIC REx (rex.apnic.net) knows the real holder of most NIR members' ASNs from APNIC's own NIR data: rex_resolve()
 looks up the pool ASNs that matter this run (those of Invalid routes and their ROAs) and keeps the answers in a cache
@@ -28,8 +35,8 @@ from pathlib import Path
 
 from pipeline.rov.prefixes import parse, end
 
-REGISTRIES = {"apnic"}
-POOL_IDS = {
+REGISTRIES = {"afrinic", "apnic", "arin", "lacnic", "ripencc"}
+POOL_IDS = {   # APNIC IDs (without the "apnic:" tag)
     "A91A7381": "JPNIC",
     "A92E7281": "JPNIC (own account: 133.0.0.0/8 and other blocks used by many Japanese organisations)",
     "A9149F3E": "KRNIC",
@@ -41,13 +48,17 @@ POOL_IDS = {
 }
 
 
+def tag(registry: str, hid: str) -> str:
+    return f"{registry}:{hid}"
+
+
 class Holders:
     def __init__(self) -> None:
         self.asn: dict[int, str] = {}
         self._ranges: dict[int, list[tuple[int, int, str]]] = {4: [], 6: []}
         self._starts: dict[int, list[int]] = {4: [], 6: []}
-        self.pool_ids = dict(POOL_IDS)
-        self.asn_override: dict[int, str] = {}   # pool ASNs whose real holder REx gave
+        self.pool_ids = {tag("apnic", k): v for k, v in POOL_IDS.items()}
+        self.asn_override: dict[int, str] = {}   # pool ASNs whose real holder REx gave (tagged ID)
 
     @classmethod
     def read(cls, path: Path, registries: set[str] = REGISTRIES) -> "Holders":
@@ -57,7 +68,7 @@ class Holders:
                 p = line.rstrip("\n").split("|")
                 if len(p) < 8 or p[0] not in registries or p[6] not in ("allocated", "assigned") or not p[7]:
                     continue
-                kind, start, value, hid = p[2], p[3], int(p[4]), p[7]
+                kind, start, value, hid = p[2], p[3], int(p[4]), tag(p[0], p[7])
                 if kind == "asn":
                     for a in range(int(start), int(start) + value):
                         h.asn[a] = hid
@@ -99,7 +110,10 @@ class Holders:
         return self._usable(hid) if at >= stop else None
 
     def same(self, a: str | None, b: str | None) -> bool | None:
-        return None if a is None or b is None else a == b
+        """True / False for two IDs of one registry; None if either is unknown or they are of different registries."""
+        if a is None or b is None or a.partition(":")[0] != b.partition(":")[0]:
+            return None
+        return a == b
 
     def same_asns(self, a: int, b: int) -> bool | None:
         return self.same(self.of_asn(a), self.of_asn(b))
@@ -116,7 +130,7 @@ def classify(holders: Holders, prefix: str, origin: int, reason: str, vrp_asns: 
                     sibling_as        the ROA names another AS of the same holder: announced from the wrong AS
                     same_holder       the holder announces its own space against an outdated or wrong ROA
                     different_holder  someone other than the holder announces the space: check it
-                    unknown           not decidable (registry not covered, NIR pool, prefix not delegated)
+                    unknown           not decidable (prefix and AS of different registries, NIR pool, not delegated)
     """
     same = holders.same(holders.of_prefix(prefix), holders.of_asn(origin))
     out: dict = {"same_holder": same}
@@ -202,10 +216,11 @@ def rex_resolve(holders: Holders, asns, cache: dict, now: str, get=rex_get, paus
             continue
         e = {**e, "used": now}
         entries[str(a)] = e
-        if e["id"] in holders.pool_ids:
+        hid = tag("apnic", e["id"])
+        if hid in holders.pool_ids:
             stats["still_pooled"] += 1
         else:
-            holders.asn_override[a] = e["id"]
+            holders.asn_override[a] = hid
             stats["resolved"] += 1
     keep = {k: v for k, v in entries.items() if t - datetime.fromisoformat(v.get("used", v["checked"])) < REX_KEEP}
     doc = {"schema_version": 1, "generated_at": now, "source": "https://rex.apnic.net (api.rex.apnic.net/v1/holder)",
