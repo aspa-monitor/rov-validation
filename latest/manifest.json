@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T17:21:47+05:30",
+  "generated_at": "2026-12-05T17:40:51+05:30",
   "as_of": "2026-12-05T16:45:00+05:30",
   "inputs": {
     "ris_as_of": "2026-12-05T16:45:00+05:30",
@@ -28,7 +28,7 @@
     ],
     "caida_file": "20261101.as-rel2",
     "caida_citation": "The CAIDA AS Relationships Dataset, 2026-11, https://www.caida.org/catalog/datasets/as-relationships/",
-    "nro_stats_line": "2|nro|20261204|777207|19821213|20261204|+0000",
+    "nro_stats_line": "2|nro|20261205|777321|19821213|20261205|+0000",
     "holder_registries": [
       "apnic"
     ]
@@ -52,11 +52,19 @@
       "length": 2422
     },
     "invalid_by_holder_check": {
-      "different_holder": 118,
+      "different_holder": 193,
       "length": 2422,
-      "same_holder": 5,
-      "sibling_as": 613,
-      "unknown": 1821
+      "same_holder": 15,
+      "sibling_as": 623,
+      "unknown": 1726
+    },
+    "rex": {
+      "wanted": 244,
+      "looked_up": 200,
+      "errors": 0,
+      "resolved": 159,
+      "still_pooled": 41,
+      "waiting": 44
     },
     "invalid_by_feed": {
       "route-views.eqix_AS6939": 110,
@@ -170,7 +178,7 @@
         "FM": 1,
         "FR": 2067,
         "GA": 1,
-        "GB": 3645,
+        "GB": 3646,
         "GD": 25,
         "GE": 125,
         "GF": 4,
@@ -309,7 +317,7 @@
         "TZ": 33,
         "UA": 566,
         "UG": 15,
-        "US": 39498,
+        "US": 39504,
         "UY": 63,
         "UZ": 46,
         "VC": 9,
@@ -322,7 +330,7 @@
         "ZA": 1034,
         "ZM": 7,
         "ZW": 9,
-        "ZZ": 682
+        "ZZ": 675
       }
     },
     "alerts": {
@@ -343,27 +351,28 @@
     }
   },
   "timing_seconds": {
-    "read_inputs": 7.8,
-    "validate": 55.7,
-    "alerts": 4.7,
-    "loose": 6.7,
-    "write": 5.6
+    "read_inputs": 7.7,
+    "validate": 47.9,
+    "rex": 112.5,
+    "alerts": 2.3,
+    "loose": 5.6,
+    "write": 4.3
   },
   "files": {
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
       "bytes": 5579839,
-      "sha256": "03b07caa59e4921aedd270d75aac90a7b7d5bb49cef63074071b896fd70e50d9"
+      "sha256": "c3ed2a4e02671af4ce19e65d53c4a352283250164e93a7d8f6b237001356b242"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
-      "bytes": 65516,
-      "sha256": "168041354bd25db705a57aaff90468ea7024e64f66226b90f2a09ca4f0ef4a08"
+      "bytes": 65613,
+      "sha256": "68b337d91d133a10c9f7d659f260f4e88a2bb538791eb84a3d348e27fcebf10a"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
-      "bytes": 1693208,
-      "sha256": "e4536f1cff46031334f576b8e40f6ac82036db0298187fc4e52f7ea632756716"
+      "bytes": 1693194,
+      "sha256": "e8d666d827802ffd86c0b671820407e0abd3de6bf33df695ed965bd2ea548a1b"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
@@ -374,6 +383,11 @@
       "asset": "rov_notify.json",
       "bytes": 601923,
       "sha256": "777f44f2c6fce5fd7c4460ae6b8d1b6bac5c03f374326ac8a308761835384af3"
+    },
+    "holders_rex": {
+      "asset": "holders_rex.json",
+      "bytes": 31110,
+      "sha256": "2f05c726f913f908d12deb4c5399a082db809c0a6ec5d043344f703fe00a0ebf"
     }
   }
 }
