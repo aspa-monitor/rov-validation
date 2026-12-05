@@ -14,6 +14,7 @@ import json
 import sys
 import time
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pipeline.rov import alerts, loose
@@ -74,6 +75,28 @@ def _sha256(path: Path) -> str:
 def _write_gz(doc: dict, path: Path) -> None:
     with gzip.open(path, "wt", compresslevel=9) as f:
         f.write(json.dumps(doc, separators=(",", ":")) + "\n")
+
+
+NOTIFY_EVENT_DAYS = 3
+NOTIFY_ITEMS = 3
+
+
+def notify_doc(doc: dict) -> dict:
+    """A small copy of rov_alerts.json for the alerts Worker (whose free plan allows little CPU per run): the events
+    of the last NOTIFY_EVENT_DAYS days, and per AS the open findings that concern it (counts by kind, first few)."""
+    cutoff = datetime.fromisoformat(doc["generated_at"]) - timedelta(days=NOTIFY_EVENT_DAYS)
+    by_asn: dict[int, dict] = {}
+    for r in doc["open"]:   # already in alerts order: forged, invalid, lost; most feeds first
+        for a in r["asns"]:
+            e = by_asn.setdefault(a, {"counts": {}, "items": []})
+            e["counts"][r["kind"]] = e["counts"].get(r["kind"], 0) + 1
+            if len(e["items"]) < NOTIFY_ITEMS:
+                e["items"].append({k: r[k] for k in ("kind", "prefix", "origin", "reason", "feeds", "since")
+                                   if k in r} | ({"vrps": r["vrps"][:2]} if r.get("vrps") else {}))
+    return {"schema_version": doc["schema_version"], "generated_at": doc["generated_at"], "as_of": doc["as_of"],
+            "run_key": doc["run_key"], "feeds_total": doc["feeds_total"], "seeded_at": doc.get("seeded_at"),
+            "events": [e for e in doc["events"] if datetime.fromisoformat(e["at"]) >= cutoff],
+            "open_by_asn": {str(a): by_asn[a] for a in sorted(by_asn)}}
 
 
 def main() -> None:
@@ -254,8 +277,10 @@ def main() -> None:
     _write_gz({**head, "examples_per_vrp": loose.EXAMPLES, "counts": loose_counts, "loose_roas": loose_entries},
               args.out / "loose_roas.json.gz")
     (args.out / "rov_alerts.json").write_text(json.dumps(alerts_doc, separators=(",", ":")) + "\n")
+    (args.out / "rov_notify.json").write_text(json.dumps(notify_doc(alerts_doc), separators=(",", ":")) + "\n")
     for k, name in (("rov_routes", "rov_routes.tsv.gz"), ("rov_invalids", "rov_invalids.json.gz"),
-                    ("loose_roas", "loose_roas.json.gz"), ("rov_alerts", "rov_alerts.json")):
+                    ("loose_roas", "loose_roas.json.gz"), ("rov_alerts", "rov_alerts.json"),
+                    ("rov_notify", "rov_notify.json")):
         files[k] = {"asset": name, "bytes": (args.out / name).stat().st_size, "sha256": _sha256(args.out / name)}
     timing["write"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
 

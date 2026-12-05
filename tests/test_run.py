@@ -98,6 +98,14 @@ class TestRun(unittest.TestCase):
             self.assertEqual((forged["unknown_upstreams"], forged["asns"], forged["vrps"]),
                              ([6666], [64500], [[64500, "192.0.0.0/22", 24]]))
 
+            n3 = json.loads((t / "out3" / "rov_notify.json").read_text())
+            self.assertEqual(n3["run_key"], a3["run_key"])
+            self.assertEqual(len(n3["events"]), 2)
+            self.assertEqual(n3["open_by_asn"]["64500"]["counts"], {"forged": 1})
+            self.assertEqual(n3["open_by_asn"]["64501"]["counts"], {"invalid": 1})   # VRP holder of the /25
+            self.assertEqual(n3["open_by_asn"]["64999"]["items"][0]["prefix"], "198.51.100.0/25")
+            self.assertIn("rov_notify", m3["files"])
+
             with gzip.open(t / "out3" / "loose_roas.json.gz", "rt") as f:
                 lo = json.load(f)
             self.assertEqual(lo["loose_roas"][0]["exposed_blocks"], 3)   # the hijacked /24 now "covers" its block

@@ -25,6 +25,7 @@ https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_rout
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_invalids.json.gz
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/loose_roas.json.gz
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_alerts.json
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_notify.json
 ```
 Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing snapshot it used) for 7 days.
 `manifest.json` lists the inputs, counts, step timings and every asset with size and SHA-256, plus `schema_version`
@@ -120,6 +121,11 @@ Plain JSON, times in IST. Each run compares this hour's results with the previou
 | `pending` | counters of findings on their way to opening or clearing (internal state) |
 | `run`, `counts` | this run's `opened`, `cleared`, `waiting`, `feeds_changed`, `rpki_unstable`, `failed_repositories`, `unusual`; totals `open`, `open_by_kind`, `open_asns`, `events` |
 | `rules`, `feeds`, `vrps_by_ta`, `run_key`, `seeded_at` | the thresholds used, and the state the next run compares with |
+
+**`rov_notify.json`** is a small copy for the alerts Worker (its free plan allows little CPU per run):
+`schema_version`, `generated_at`, `as_of`, `run_key`, `feeds_total`, `seeded_at`, the `events` of the last 3 days, and
+`open_by_asn`: `{"<asn>": {counts: {kind: n}, items: [first 3 open findings: kind, prefix, origin, reason, feeds,
+since, vrps (first 2)]}}` for every AS in an open finding's `asns`.
 
 Nothing about subscribers is stored in this project.
 
