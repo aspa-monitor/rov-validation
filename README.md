@@ -27,6 +27,7 @@ https://github.com/aspa-monitor/rov-validation/releases/download/latest/loose_ro
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_alerts.json
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_notify.json
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/holders_rex.json
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/holder_names.json
 ```
 Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing snapshot it used) for 7 days.
 `manifest.json` lists the inputs, counts, step timings and every asset with size and SHA-256, plus `schema_version`
@@ -44,6 +45,7 @@ Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing s
 - **Registry and country of each ASN, and resource holders:** the NRO combined delegation stats (its opaque holder
   IDs, for the holder labels below; all five RIRs).
 - **Real holders of NIR members' ASNs:** APNIC [REx](https://rex.apnic.net), see Holder labels.
+- **Holder names:** the five RIRs' RDAP (registrant organisation only), see holder_names.json.
 
 ## Method
 A VRP (ASN, prefix, maxLength) **covers** a route when the route's prefix is inside the VRP's prefix. The route is
@@ -119,6 +121,25 @@ announcing part of the ISP's block is `different_holder` with a perfectly normal
 for that reason. In
 `forged`, an upstream with the same holder as the origin counts as known (the holder's own other AS).
 
+## holder_names.json
+Names of the holders of every AS and prefix in an open ROV finding, for the portal (e.g. "announced by AS64511,
+held by Example Telecom"). Only the **registrant organisation's name** is kept: the RDAP entity with role
+`registrant` and vCard kind `org`. Never a person's name, and no contacts (e-mail, phone, address) at all.
+- `asns`: `{"<asn>": {name, rir, src, checked, used}}` for each AS of an open finding (origin, `asns`, VRP ASes,
+  upstreams), from RDAP autnum at the RIR that delegated it (`src` `rdap`). An APNIC NIR member's AS takes REx's
+  holder name (`src` `rex`).
+- `blocks`: `{"<CIDR>": {name, rir, src, checked, used}}`: the delegation (from the NRO stats) containing a finding's
+  prefix, looked up as RDAP ip of the delegation's first CIDR. So the name is the delegation's holder (the holder the
+  labels compare), not a customer's assignment inside it. NIR-pool delegations are left out.
+- `prefixes`: `{"<finding prefix>": "<block CIDR>"}`, to find a prefix's holder name.
+
+`name` is `null` when the registrant is not an organisation or RDAP gives none. Names are looked up again after 7
+days and dropped when no open finding has needed them for 7 days. Each registry is asked in its own thread, one
+request at a time (0.2 s apart), at most 300 requests and 75 s a run, with no more requests after 3 failures; the rest
+wait for the next run. The whole step never takes more than 100 s, even if a server stalls. A failed lookup keeps the
+cached name. Counts per registry in the manifest: `counts.names` (`wanted`, `looked_up`, `errors`, `named`,
+`no_name`, `waiting`, and `stalled` when a server stopped answering).
+
 ## loose_roas.json.gz
 With a VRP (AS X, prefix P, maxLength M) and M longer than P, ROV accepts any prefix inside P up to length M with
 origin X. An attacker who announces such a more-specific with a forged path ending in X (`… attacker X`) gets a ROV
@@ -191,7 +212,7 @@ Nothing about subscribers is stored in this project.
 ## How a run works (hourly, `:20` IST)
 The aspa-scheduler Worker starts `rov.yml` at `:20` IST together with aspa-validation (after ris-routing-data at `:50`
 and rpki-aspa-data at `:00`); the workflow's own GitHub cron (`50 * * * *` UTC) is a backup. It runs the tests, fetches the
-inputs (`python -m pipeline.rov.fetch`), downloads the previous `rov_routes.tsv.gz`, `rov_alerts.json` and `holders_rex.json`, computes the
+inputs (`python -m pipeline.rov.fetch`), downloads the previous `rov_routes.tsv.gz`, `rov_alerts.json`, `holders_rex.json` and `holder_names.json`, computes the
 results (`python -m pipeline.rov.run`), publishes the releases and commits `latest/manifest.json`.
 
 ## Running locally

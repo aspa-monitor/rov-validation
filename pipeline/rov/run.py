@@ -2,8 +2,9 @@
 
   python -m pipeline.rov.run --inputs inputs --previous prev --out dist --latest latest
 
---previous holds the previous run's rov_routes.tsv.gz, rov_alerts.json and holders_rex.json (any may be missing).
---no-rex skips the APNIC REx lookups (the cache is still carried over).
+--previous holds the previous run's rov_routes.tsv.gz, rov_alerts.json, holders_rex.json and holder_names.json (any
+may be missing).
+--no-rex skips the APNIC REx lookups, --no-names the RDAP name lookups (their caches are still carried over).
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from pipeline.rov import alerts, holders as holders_mod, loose
+from pipeline.rov import alerts, holders as holders_mod, loose, names as names_mod
 from pipeline.rov.prefixes import parse
 from pipeline.rov.timefmt import now_ist
 from pipeline.rov.validate import Routes, VrpIndex, state
@@ -108,6 +109,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("dist"))
     ap.add_argument("--latest", type=Path, default=Path("latest"))
     ap.add_argument("--no-rex", action="store_true", help="no APNIC REx lookups")
+    ap.add_argument("--no-names", action="store_true", help="no RDAP holder name lookups")
     args = ap.parse_args()
     i = args.inputs
     t0 = time.monotonic()
@@ -279,6 +281,12 @@ def main() -> None:
     alerts_doc = alerts.build(snap, prev_a, candidates, check)
     timing["alerts"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
 
+    # --- holder names of the open findings' ASes and prefixes (RDAP, cached)
+    names_cache = names_mod.read_cache(args.previous / "holder_names.json")
+    names_doc, names_stats = names_mod.resolve(holders, alerts_doc["open"], names_cache, now, rex_doc=rex_doc,
+                                               get=None if args.no_names else names_mod.rdap_get)
+    timing["names"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
+
     # --- loose ROAs
     wanted = {v.asn for v in vrps.vrps if v.asn}
     by_origin = loose.origin_routes(states, wanted)
@@ -300,9 +308,11 @@ def main() -> None:
     (args.out / "rov_alerts.json").write_text(json.dumps(alerts_doc, separators=(",", ":")) + "\n")
     (args.out / "rov_notify.json").write_text(json.dumps(notify_doc(alerts_doc), separators=(",", ":")) + "\n")
     (args.out / "holders_rex.json").write_text(json.dumps(rex_doc, separators=(",", ":"), ensure_ascii=False) + "\n")
+    (args.out / "holder_names.json").write_text(json.dumps(names_doc, separators=(",", ":"), ensure_ascii=False) + "\n")
     for k, name in (("rov_routes", "rov_routes.tsv.gz"), ("rov_invalids", "rov_invalids.json.gz"),
                     ("loose_roas", "loose_roas.json.gz"), ("rov_alerts", "rov_alerts.json"),
-                    ("rov_notify", "rov_notify.json"), ("holders_rex", "holders_rex.json")):
+                    ("rov_notify", "rov_notify.json"), ("holders_rex", "holders_rex.json"),
+                    ("holder_names", "holder_names.json")):
         files[k] = {"asset": name, "bytes": (args.out / name).stat().st_size, "sha256": _sha256(args.out / name)}
     timing["write"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
 
@@ -311,6 +321,7 @@ def main() -> None:
         "feed_entries_by_state": dict(sorted(entries_by_state.items())),
         "invalid_by_reason": dict(sorted(invalid_by_reason.items())),
         "invalid_by_holder_check": dict(sorted(by_holder_check.items())), "rex": rex_stats,
+        "names": names_stats,
         "invalid_by_feed": dict(sorted(invalid_by_feed.items())),
         "no_origin_entries": routes.no_origin, "vrps": len(vrps.vrps), "vrps_by_ta": vrps_by_ta,
         "loose": loose_counts,

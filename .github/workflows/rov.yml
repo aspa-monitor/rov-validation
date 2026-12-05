@@ -49,10 +49,10 @@ jobs:
           key: caida-${{ hashFiles('caida/*') }}
         continue-on-error: true    # same file as an existing cache: nothing to save
 
-      - name: Fetch previous result (route states, the alerts state and the REx cache)
+      - name: Fetch previous result (route states, the alerts state, the REx and holder name caches)
         run: |
           mkdir -p prev
-          for f in rov_routes.tsv.gz rov_alerts.json holders_rex.json; do
+          for f in rov_routes.tsv.gz rov_alerts.json holders_rex.json holder_names.json; do
             curl -sSfL --retry 3 -o "prev/$f" "$LATEST_URL/$f" || { echo "no previous $f"; rm -f "prev/$f"; }
           done
           # Without the previous alerts state the run would start over (quietly, losing the events):
