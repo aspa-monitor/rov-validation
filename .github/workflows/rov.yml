@@ -1,0 +1,119 @@
+name: ROV validation
+
+on:
+  schedule:
+    - cron: "50 * * * *"   # GitHub cron is always UTC: :50 UTC = :20 IST (backup; the aspa-scheduler Worker also starts it)
+  workflow_dispatch:
+
+concurrency:
+  group: rov-validation
+  cancel-in-progress: false
+
+permissions:
+  contents: write          # releases + commit latest/
+  actions: write           # caches
+
+env:
+  TZ: Asia/Kolkata         # every time shown in logs, tags and messages is IST
+  RETENTION_DAYS: 7
+  LATEST_URL: https://github.com/aspa-monitor/rov-validation/releases/download/latest
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
+
+      - name: Restore CAIDA file
+        uses: actions/cache/restore@v4
+        with:
+          path: caida
+          key: caida-${{ github.run_id }}
+          restore-keys: caida-
+
+      - name: Fetch inputs
+        run: python -m pipeline.rov.fetch --inputs inputs --caida-cache caida
+
+      - name: Save CAIDA file
+        uses: actions/cache/save@v4
+        with:
+          path: caida
+          key: caida-${{ hashFiles('caida/*') }}
+        continue-on-error: true    # same file as an existing cache: nothing to save
+
+      - name: Fetch previous result (route states and the alerts state)
+        run: |
+          mkdir -p prev
+          for f in rov_routes.tsv.gz rov_alerts.json; do
+            curl -sSfL --retry 3 -o "prev/$f" "$LATEST_URL/$f" || { echo "no previous $f"; rm -f "prev/$f"; }
+          done
+          # Without the previous alerts state the run would start over (quietly, losing the events):
+          # only allowed when the latest release has never had one.
+          if [ ! -f prev/rov_alerts.json ] && curl -sSfL --retry 3 "$LATEST_URL/manifest.json" | grep -q '"rov_alerts.json"'; then
+            echo "::error::latest has rov_alerts.json but it could not be downloaded"; exit 1
+          fi
+
+      - name: ROV, loose ROAs and alerts
+        id: run
+        run: |
+          set -o pipefail
+          python -m pipeline.rov.run --inputs inputs --previous prev --out dist --latest latest | tee run.log
+          as_of=$(python -c 'import json;print(json.load(open("dist/manifest.json"))["as_of"])')
+          echo "tag=snapshot-$(date -d "$as_of" +%Y%m%d-%H%M)-IST" >> "$GITHUB_OUTPUT"
+          echo "as_of_text=$(date -d "$as_of" '+%Y-%m-%d %H:%M IST')" >> "$GITHUB_OUTPUT"
+          { echo "## ROV validation (routing as of $(date -d "$as_of" '+%Y-%m-%d %H:%M IST'))"; echo '```'; cat run.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.run.outputs.tag }}
+          AS_OF: ${{ steps.run.outputs.as_of_text }}
+        run: |
+          notes="Route Origin Validation of every route in ris-routing-data's feeds against rpki-aspa-data's VRPs, loose ROAs (maxLength exposure) and ROV alerts, for routing data as of ${AS_OF}. See manifest.json."
+          # One snapshot per routing snapshot: a second run on the same routing data only updates latest.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" dist/* --title "$TAG" --notes "$notes" --latest=false
+          fi
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest --title "latest" --notes "$notes" --latest
+          fi
+          gh release edit latest --notes "$notes"
+          gh release upload latest dist/* --clobber
+
+      - name: Commit latest/ metadata
+        env:
+          AS_OF: ${{ steps.run.outputs.as_of_text }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -a latest "$RUNNER_TEMP/latest"
+          git fetch -q origin main && git reset -q --hard origin/main
+          rm -rf latest && cp -a "$RUNNER_TEMP/latest" latest
+          git add -A latest
+          if ! git diff --cached --quiet; then
+            git commit -m "rov ${AS_OF}"
+            git push origin HEAD:main
+          fi
+
+      - name: Prune old releases
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cutoff=$(date -d "-${RETENTION_DAYS} days" +%Y%m%d-%H%M)
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep '^snapshot-' | while read -r tag; do
+            stamp=${tag#snapshot-}; stamp=${stamp%-IST}
+            if [[ "$stamp" < "$cutoff" ]]; then
+              echo "deleting $tag"; gh release delete "$tag" --cleanup-tag --yes
+            fi
+          done
+          gh cache list --key caida- --sort created_at --order desc --limit 100 --json id --jq '.[].id' \
+            | tail -n +3 | xargs -r -n1 gh cache delete

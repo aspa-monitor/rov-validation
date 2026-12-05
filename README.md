@@ -1,0 +1,150 @@
+# rov-validation
+
+Hourly Route Origin Validation (RPKI ROV, RFC 6811) of every route in the aspa-monitor feeds, published as GitHub
+Releases:
+- **ROV of every route** (`rov_routes.tsv.gz`): Valid / Invalid / NotFound for each prefix and origin seen.
+- **Invalid routes** (`rov_invalids.json.gz`): every ROV Invalid route with the VRPs that make it Invalid, the feeds
+  that carry it and the ASes that received it from the origin.
+- **Loose ROAs** (`loose_roas.json.gz`): VRPs whose maxLength allows more-specifics the AS does not announce, which a
+  forged-origin hijacker can take with a ROV Valid route.
+- **ROV alerts** (`rov_alerts.json`): when an Invalid route, a lost ROA or a possible forged-origin more-specific
+  appears, and when it clears.
+
+| Repo | Role |
+|---|---|
+| ris-routing-data | RIS / RouteViews table dumps + updates → routes / paths / adjacency |
+| rpki-aspa-data | Validated RPKI: ASPAs (with RIR tags), VRPs, ASPA history |
+| aspa-validation | ASPA hygiene, ASPA-invalid pairs, ASPA alerts |
+| **rov-validation** (this) | ROV of every route, loose ROAs, ROV alerts |
+| aspa-monitor.github.io | The web portal |
+
+## Getting the data
+```
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/manifest.json
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_routes.tsv.gz
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_invalids.json.gz
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/loose_roas.json.gz
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_alerts.json
+```
+Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing snapshot it used) for 7 days.
+`manifest.json` lists the inputs, counts, step timings and every asset with size and SHA-256, plus `schema_version`
+(`1`). `latest/manifest.json` in this repo is the newest copy. Times are IST (`+05:30`).
+
+## Inputs
+- **Routing:** every feed in ris-routing-data's `latest` release (`<source>_routes.tsv.gz` for prefix and origin,
+  `<source>_paths.tsv.gz` for the AS that received the route from the origin), checked against its manifest.
+- **RPKI:** rpki-aspa-data's `vrps.tsv.gz` (and `aspas.json`, to say whether an origin has an ASPA), plus `meta.json`
+  for the number of publication points that failed to sync.
+- **AS relationships:** CAIDA serial-2 `as-rel2`, the newest monthly file available, used only to tell whether an AS
+  is a known neighbour of an origin. Cite as: The CAIDA AS Relationships Dataset, <month used>,
+  https://www.caida.org/catalog/datasets/as-relationships/ (CAIDA's
+  [Acceptable Use Agreement](https://www.caida.org/about/legal/aua/public_aua/) applies; the file is not republished).
+- **Registry and country of each ASN:** the NRO combined delegation stats.
+
+## Method
+A VRP (ASN, prefix, maxLength) **covers** a route when the route's prefix is inside the VRP's prefix. The route is
+- `valid` if a covering VRP names the route's origin (never AS0) and its maxLength is at least the route's length;
+- `invalid` if VRPs cover it but none matches: reason `length` when a covering VRP names the origin but allows only
+  shorter prefixes (the route is too specific), otherwise `asn` (no covering VRP names the origin; AS0 VRPs included);
+- `notfound` if no VRP covers it.
+
+A `valid` route is **valid by maxLength** (`detail` = `max_length`) when every matching VRP has a shorter prefix than
+the route, so only the maxLength allows it. Each distinct (prefix, origin) is validated once, whatever feeds carry it.
+Routes whose path ends in an AS_SET have no single origin and are skipped (`counts.no_origin_entries`).
+
+## rov_routes.tsv.gz
+Gzip TSV with a header row: `prefix, origin_asn, state, detail, feeds`. `state` is `valid`, `invalid` or `notfound`;
+`detail` is `asn` / `length` for invalid, `max_length` for valid by maxLength, empty otherwise; `feeds` is how many
+feeds carry the route. Sorted IPv4 first, then by address, prefix length and origin.
+
+## rov_invalids.json.gz
+Gzip JSON: `schema_version`, `generated_at`, `as_of`, `inputs`, `feeds_total`, `count` and `invalid_routes`, most
+feeds first. Each entry:
+
+| Field | Meaning |
+|---|---|
+| `prefix`, `origin` | the route |
+| `reason` | `asn` or `length` (see Method) |
+| `rir`, `cc` | the origin's registry and country (`unknown` / `ZZ` if not delegated) |
+| `vrps` | `[[asn, prefix, max_length], …]`: every VRP covering the prefix |
+| `feeds` | ris-routing-data source names carrying the route |
+| `upstreams` | ASes seen receiving the route directly from the origin |
+| `aspa` | whether the origin has an ASPA |
+
+## loose_roas.json.gz
+With a VRP (AS X, prefix P, maxLength M) and M longer than P, ROV accepts any prefix inside P up to length M with
+origin X. An attacker who announces such a more-specific with a forged path ending in X (`… attacker X`) gets a ROV
+**Valid** route, and the more-specific wins wherever it is accepted (RFC 9319, *The Use of maxLength in the RPKI*).
+For each such VRP (AS0 excluded), the addresses of P under a Valid route of X that is at least M long cannot be taken
+by a more-specific; the rest is **exposed**.
+
+| Field | Meaning |
+|---|---|
+| `asn`, `prefix`, `max_length`, `tas`, `cc` | the VRP, the registries it is published under and the AS's country |
+| `status` | `exposed` (X announces something in or over P, part of P is exposed) or `unannounced` (X announces nothing in or over P in our feeds: all of P is exposed) |
+| `exposed_share` | exposed addresses / addresses of P |
+| `exposed_blocks` | exposed space counted in /M blocks (the attacker's best prefix size) |
+| `exposed` | the exposed space as the fewest prefixes, first 8 |
+| `aspa` | whether X has an ASPA. With one, the forged path `… attacker X` is ASPA Invalid wherever ASPA is checked, since the attacker is not X's provider: ASPA closes the hole that the loose ROA opens |
+
+`counts.vrps_by_status` also counts `tight` VRPs (maxLength longer than the prefix, but every address is under an
+announced /M: nothing exposed) and `exact` ones (maxLength = prefix length); `exact_unannounced` are exact VRPs for
+space X does not announce, which a forged origin can still claim, but only at the same length, where the real and the
+forged route compete. Fix for a loose ROA: list exactly the prefixes announced (no maxLength), or announce the whole
+range at length M; and publish an ASPA.
+
+## rov_alerts.json
+Plain JSON, times in IST. Each run compares this hour's results with the previous run's `rov_routes.tsv.gz` and
+`rov_alerts.json` (`pipeline/rov/alerts.py`). Findings, keyed by kind, prefix and origin:
+
+| `kind` | When | `asns` (who it concerns) |
+|---|---|---|
+| `invalid` | the route is ROV Invalid (`reason` `asn` / `length`) | the origin, and the AS of every covering VRP (not AS0): the origin's route is being dropped, or someone else is announcing the VRP holder's space |
+| `lost` | the route was Valid in the previous run and is now NotFound: its ROA disappeared or expired | the origin |
+| `forged` | a **new** route, Valid only by maxLength, received from the origin by an AS that is not a known neighbour of it (no CAIDA relationship, not in its ASPA, not seen next to it on any of its other routes): the shape of a forged-origin sub-prefix hijack under a loose ROA | the origin (whose ROA it is) |
+
+- **Opens** after it holds in 2 runs in a row; **clears** after a clear reason holds in 2 runs in a row: `withdrawn`,
+  `now_valid`, `now_notfound` (invalid); `valid_again`, `now_invalid` (lost); `not_max_length`, `upstream_known`
+  (forged). One event when it opens, one when it clears.
+- A run whose feed list changed opens nothing and only clears for RPKI-caused reasons. A run where a trust anchor
+  lost more than 1% of its VRPs since the previous run (`run.rpki_unstable`, e.g. a repository could not be fetched)
+  opens no `invalid` / `lost` findings and makes no RPKI-caused clears.
+- At most 100 opens and 100 clears per run; the rest wait (`run.unusual`). A rerun on the same routing and RPKI data
+  changes nothing. The first run loads the Invalid routes of that hour as open, without events (`seeded_at`).
+- If the latest release has a `rov_alerts.json` but the run can't download it, the run fails instead of starting over.
+
+| Field | Meaning |
+|---|---|
+| `open` | findings open now: `kind`, `prefix`, `origin`, `asns`, `feeds`, `rir`, `cc`, `since`, plus per kind `reason`, `vrps`, `as0`, `feed_names`, `upstreams` (invalid); `vrps`, `upstreams`, `unknown_upstreams`, `feed_names`, `aspa` (forged) |
+| `events` | newest first, last 14 days: the finding's fields plus `id`, `type` (`opened` / `cleared`), `at` (run time), `as_of` (routing data), `feeds_total`, and `reason` and `since` when cleared. `id` = `<kind>\|<prefix>\|<origin>\|<type>\|<YYYYMMDDHHMM of as_of>` |
+| `pending` | counters of findings on their way to opening or clearing (internal state) |
+| `run`, `counts` | this run's `opened`, `cleared`, `waiting`, `feeds_changed`, `rpki_unstable`, `failed_repositories`, `unusual`; totals `open`, `open_by_kind`, `open_asns`, `events` |
+| `rules`, `feeds`, `vrps_by_ta`, `run_key`, `seeded_at` | the thresholds used, and the state the next run compares with |
+
+Nothing about subscribers is stored in this project.
+
+## Caveats
+- **Many feeds drop Invalid routes.** Networks that do ROV filter Invalid routes, so they reach us only through
+  feeds that don't. Seeing an Invalid route is firm evidence that it is announced; not seeing one proves nothing.
+  `counts.invalid_by_feed` shows which feeds carry them.
+- **"Not announced" means not seen in our feeds.** A route kept regional or at an IXP can be missed, so a prefix
+  listed as exposed may be announced somewhere we cannot see.
+- **`forged` is a heuristic.** A network that starts announcing a new more-specific through a new provider looks the
+  same until CAIDA's monthly file or an ASPA lists that provider. The alert says "possible", and names the upstream.
+- **Validator view.** The VRPs are one rpki-client run's view; a publication point that our validator could not reach
+  removes its VRPs for that hour (the 2-run rule and the trust anchor check above keep that from raising alerts).
+- An entry here describes data, not intent.
+
+## How a run works (hourly, `:20` IST)
+The aspa-scheduler Worker starts `rov.yml` at `:20` IST together with aspa-validation (after ris-routing-data at `:50`
+and rpki-aspa-data at `:00`); the workflow's own GitHub cron (`50 * * * *` UTC) is a backup. It runs the tests, fetches the
+inputs (`python -m pipeline.rov.fetch`), downloads the previous `rov_routes.tsv.gz` and `rov_alerts.json`, computes the
+results (`python -m pipeline.rov.run`), publishes the releases and commits `latest/manifest.json`.
+
+## Running locally
+Python 3.11+, standard library only.
+```
+python -m pipeline.rov.fetch --inputs inputs --caida-cache caida
+python -m pipeline.rov.run --inputs inputs --previous prev --out dist --latest latest
+python -m unittest discover -s tests -t .
+```
