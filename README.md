@@ -94,7 +94,8 @@ organisation, without names (`pipeline/rov/holders.py`):
 `unknown` covers: a prefix or AS outside APNIC (other registries come later), a prefix not delegated or spanning
 holders, and the national registries' pools. Some IDs are not one organisation but an NIR's pool holding the AS
 numbers (and older blocks) of many unrelated members: JPNIC, KRNIC, TWNIC, CNNIC, IDNIC, VNNIC and IRINN, each one
-ID (found by sampling the ASNs of the IDs with the most ASNs through APNIC RDAP). They never count as a match.
+ID, plus JPNIC's own account, which holds 133.0.0.0/8 and other blocks used by many Japanese organisations (found by
+sampling the IDs with the most ASNs through APNIC RDAP and those with the most IPv4 space through APNIC REx). They never count as a match.
 Caveats: the holder is the registry's account holder (usually an LIR), so an ISP's customer announcing part of the
 ISP's block is `different_holder` with a perfectly normal setup; the words above stay neutral for that reason. In
 `forged`, an upstream with the same holder as the origin counts as known (the holder's own other AS).

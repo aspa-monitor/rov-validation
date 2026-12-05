@@ -10,7 +10,8 @@ Limits:
     up as a different holder from the block's owner.
   - Some IDs are a national registry's pool, not one organisation: every AS (and older block) of many unrelated NIR
     members sits under it. Those are listed in POOL_IDS and treated as unknown. Found 2026-12-05 by sampling ASNs of
-    the IDs with the most ASNs through APNIC RDAP (each sample named a different organisation under the NIR's IRT).
+    the IDs with the most ASNs through APNIC RDAP (each sample named a different organisation under the NIR's IRT),
+    and the IDs with the most IPv4 space through APNIC REx (JPNIC's own account holds 133.0.0.0/8 for many users).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from pipeline.rov.prefixes import parse, end
 REGISTRIES = {"apnic"}
 POOL_IDS = {
     "A91A7381": "JPNIC",
+    "A92E7281": "JPNIC (own account: 133.0.0.0/8 and other blocks used by many Japanese organisations)",
     "A9149F3E": "KRNIC",
     "A91BDB29": "TWNIC",
     "A9162E3D": "CNNIC",
