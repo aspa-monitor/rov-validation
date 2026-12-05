@@ -75,7 +75,7 @@ class TestRun(unittest.TestCase):
                 prev = t / f"out{hour - 1}"
                 prev.mkdir(exist_ok=True)
                 subprocess.run([sys.executable, "-m", "pipeline.rov.run", "--inputs", str(inputs), "--previous",
-                                str(prev), "--out", str(out), "--latest", str(t / "latest")],
+                                str(prev), "--out", str(out), "--latest", str(t / "latest"), "--no-rex"],
                                cwd=ROOT, check=True, capture_output=True, text=True)
                 manifests.append(json.loads((out / "manifest.json").read_text()))
             m1, m2, m3 = manifests
@@ -117,6 +117,8 @@ class TestRun(unittest.TestCase):
             open_inv = next(r for r in a3["open"] if r["kind"] == "invalid")
             self.assertEqual(open_inv["holder_check"], "sibling_as")
             self.assertIn("rov_notify", m3["files"])
+            self.assertIn("holders_rex", m3["files"])
+            self.assertEqual(m3["counts"]["rex"]["wanted"], 0)
 
             with gzip.open(t / "out3" / "loose_roas.json.gz", "rt") as f:
                 lo = json.load(f)

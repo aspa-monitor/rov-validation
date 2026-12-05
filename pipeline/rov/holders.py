@@ -12,10 +12,18 @@ Limits:
     members sits under it. Those are listed in POOL_IDS and treated as unknown. Found 2026-12-05 by sampling ASNs of
     the IDs with the most ASNs through APNIC RDAP (each sample named a different organisation under the NIR's IRT),
     and the IDs with the most IPv4 space through APNIC REx (JPNIC's own account holds 133.0.0.0/8 for many users).
+
+APNIC REx (rex.apnic.net) knows the real holder of most NIR members' ASNs from APNIC's own NIR data: rex_resolve()
+looks up the pool ASNs that matter this run (those of Invalid routes and their ROAs) and keeps the answers in a cache
+(holders_rex.json, carried from run to run). IDNIC's ASNs stay pooled in REx too.
 """
 from __future__ import annotations
 
 import bisect
+import json
+import time
+import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pipeline.rov.prefixes import parse, end
@@ -39,6 +47,7 @@ class Holders:
         self._ranges: dict[int, list[tuple[int, int, str]]] = {4: [], 6: []}
         self._starts: dict[int, list[int]] = {4: [], 6: []}
         self.pool_ids = dict(POOL_IDS)
+        self.asn_override: dict[int, str] = {}   # pool ASNs whose real holder REx gave
 
     @classmethod
     def read(cls, path: Path, registries: set[str] = REGISTRIES) -> "Holders":
@@ -68,7 +77,7 @@ class Holders:
 
     def of_asn(self, asn: int) -> str | None:
         """Holder ID of an AS, None when unknown (other registry, not delegated, NIR pool)."""
-        return self._usable(self.asn.get(asn))
+        return self._usable(self.asn_override.get(asn) or self.asn.get(asn))
 
     def of_prefix(self, prefix: str) -> str | None:
         """Holder ID of the delegation(s) covering the prefix. A prefix spanning several delegations has a holder
@@ -129,3 +138,76 @@ def classify(holders: Holders, prefix: str, origin: int, reason: str, vrp_asns: 
     else:
         out["holder_check"] = "unknown"
     return out
+
+
+# --------------------------------------------------------------------------------------------------------- APNIC REx
+REX_URL = "https://api.rex.apnic.net/v1/holder?resource={asn}"
+REX_USER_AGENT = "aspa-monitor rov-validation (+https://github.com/aspa-monitor/rov-validation)"
+REX_MAX_AGE = timedelta(hours=24)     # look an ASN up again after this
+REX_KEEP = timedelta(days=7)          # forget ASNs not needed for this long
+REX_MAX_LOOKUPS = 200                 # per run; the rest wait for the next run
+REX_PAUSE = 0.3                       # seconds between lookups
+REX_MAX_ERRORS = 3                    # stop looking up for this run after this many failures
+
+
+def rex_get(asn: int) -> dict:
+    req = urllib.request.Request(REX_URL.format(asn=asn), headers={"User-Agent": REX_USER_AGENT})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def read_rex_cache(path: Path) -> dict:
+    try:
+        doc = json.loads(path.read_text())
+        return doc if doc.get("schema_version") == 1 and isinstance(doc.get("asns"), dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _asn_in(asn: int, ranges: list[str]) -> bool:
+    for r in ranges:
+        a, _, b = r.removeprefix("AS").partition("-AS")
+        if int(a) <= asn <= int(b or a):
+            return True
+    return False
+
+
+def rex_resolve(holders: Holders, asns, cache: dict, now: str, get=rex_get, pause: float = REX_PAUSE) -> tuple[dict, dict]:
+    """Give the pool ASNs among `asns` their real holder from REx (cached). Sets holders.asn_override and returns
+    (the new cache document, stats). A failed lookup keeps the cached answer, if any; nothing here fails the run."""
+    t = datetime.fromisoformat(now)
+    entries: dict[str, dict] = dict(cache.get("asns", {}))
+    wanted = sorted({a for a in asns if holders.asn.get(a) in holders.pool_ids})
+    stats = {"wanted": len(wanted), "looked_up": 0, "errors": 0, "resolved": 0, "still_pooled": 0, "waiting": 0}
+    for a in wanted:
+        e = entries.get(str(a))
+        fresh = e is not None and t - datetime.fromisoformat(e["checked"]) < REX_MAX_AGE
+        if not fresh and get is not None:
+            if stats["looked_up"] >= REX_MAX_LOOKUPS or stats["errors"] >= REX_MAX_ERRORS:
+                stats["waiting"] += 1
+            else:
+                if stats["looked_up"] and pause:
+                    time.sleep(pause)
+                stats["looked_up"] += 1
+                try:
+                    d = get(a)
+                    hid = d.get("opaqueId")
+                    if d.get("registry") != "apnic" or not hid or not _asn_in(a, d.get("asns") or []):
+                        raise ValueError(f"unexpected REx answer for AS{a}")
+                    e = {"id": hid, "nir": d.get("nir"), "name": d.get("holderName"), "checked": now}
+                except Exception as exc:   # network, HTTP, JSON or shape: keep what we had
+                    stats["errors"] += 1
+                    print(f"REx AS{a}: {exc}")
+        if e is None:
+            continue
+        e = {**e, "used": now}
+        entries[str(a)] = e
+        if e["id"] in holders.pool_ids:
+            stats["still_pooled"] += 1
+        else:
+            holders.asn_override[a] = e["id"]
+            stats["resolved"] += 1
+    keep = {k: v for k, v in entries.items() if t - datetime.fromisoformat(v.get("used", v["checked"])) < REX_KEEP}
+    doc = {"schema_version": 1, "generated_at": now, "source": "https://rex.apnic.net (api.rex.apnic.net/v1/holder)",
+           "asns": dict(sorted(keep.items(), key=lambda kv: int(kv[0])))}
+    return doc, stats

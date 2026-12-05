@@ -26,6 +26,7 @@ https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_inva
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/loose_roas.json.gz
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_alerts.json
 https://github.com/aspa-monitor/rov-validation/releases/download/latest/rov_notify.json
+https://github.com/aspa-monitor/rov-validation/releases/download/latest/holders_rex.json
 ```
 Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing snapshot it used) for 7 days.
 `manifest.json` lists the inputs, counts, step timings and every asset with size and SHA-256, plus `schema_version`
@@ -42,6 +43,7 @@ Each run is also kept as `snapshot-YYYYMMDD-HHMM-IST` (named after the routing s
   [Acceptable Use Agreement](https://www.caida.org/about/legal/aua/public_aua/) applies; the file is not republished).
 - **Registry and country of each ASN, and resource holders:** the NRO combined delegation stats (its opaque holder
   IDs, for the holder labels below; APNIC only for now).
+- **Real holders of NIR members' ASNs:** APNIC [REx](https://rex.apnic.net), see Holder labels.
 
 ## Method
 A VRP (ASN, prefix, maxLength) **covers** a route when the route's prefix is inside the VRP's prefix. The route is
@@ -95,7 +97,19 @@ organisation, without names (`pipeline/rov/holders.py`):
 holders, and the national registries' pools. Some IDs are not one organisation but an NIR's pool holding the AS
 numbers (and older blocks) of many unrelated members: JPNIC, KRNIC, TWNIC, CNNIC, IDNIC, VNNIC and IRINN, each one
 ID, plus JPNIC's own account, which holds 133.0.0.0/8 and other blocks used by many Japanese organisations (found by
-sampling the IDs with the most ASNs through APNIC RDAP and those with the most IPv4 space through APNIC REx). They never count as a match.
+sampling the IDs with the most ASNs through APNIC RDAP and those with the most IPv4 space through APNIC REx).
+
+**APNIC REx for NIR members' ASNs.** REx knows, from APNIC's own NIR data, the real holder of most ASNs that the
+stats list under an NIR pool (JPNIC, KRNIC, TWNIC, CNNIC, VNNIC, IRINN; not IDNIC, which stays one pool there too).
+Each run looks up, at `https://api.rex.apnic.net/v1/holder?resource=<asn>`, the pool ASNs of this hour's Invalid
+routes and of the VRPs covering them, and uses the holder ID REx gives (the same IDs as in the stats). Answers are kept
+in `holders_rex.json` and carried to the next run: an ASN is looked up again after 24 hours and forgotten after 7 days
+without use; at most 200 lookups a run, 0.3 s apart, and none after 3 failures. A failed lookup keeps the previous
+answer; if there is none the ASN stays unknown. REx being down never fails a run.
+
+**holders_rex.json**: `schema_version`, `generated_at`, `source`, and `asns`: `{"<asn>": {id, nir, name, checked,
+used}}` (`name` is REx's holder name; `checked` when it was looked up, `used` when a run last needed it). Counts per
+run in the manifest: `counts.rex` (`wanted`, `looked_up`, `errors`, `resolved`, `still_pooled`, `waiting`). They never count as a match.
 Caveats: the holder is the registry's account holder (usually an LIR), so an ISP's customer announcing part of the
 ISP's block is `different_holder` with a perfectly normal setup; the words above stay neutral for that reason. In
 `forged`, an upstream with the same holder as the origin counts as known (the holder's own other AS).
@@ -172,7 +186,7 @@ Nothing about subscribers is stored in this project.
 ## How a run works (hourly, `:20` IST)
 The aspa-scheduler Worker starts `rov.yml` at `:20` IST together with aspa-validation (after ris-routing-data at `:50`
 and rpki-aspa-data at `:00`); the workflow's own GitHub cron (`50 * * * *` UTC) is a backup. It runs the tests, fetches the
-inputs (`python -m pipeline.rov.fetch`), downloads the previous `rov_routes.tsv.gz` and `rov_alerts.json`, computes the
+inputs (`python -m pipeline.rov.fetch`), downloads the previous `rov_routes.tsv.gz`, `rov_alerts.json` and `holders_rex.json`, computes the
 results (`python -m pipeline.rov.run`), publishes the releases and commits `latest/manifest.json`.
 
 ## Running locally

@@ -2,7 +2,8 @@
 
   python -m pipeline.rov.run --inputs inputs --previous prev --out dist --latest latest
 
---previous holds the previous run's rov_routes.tsv.gz and rov_alerts.json (either may be missing).
+--previous holds the previous run's rov_routes.tsv.gz, rov_alerts.json and holders_rex.json (any may be missing).
+--no-rex skips the APNIC REx lookups (the cache is still carried over).
 """
 from __future__ import annotations
 
@@ -106,6 +107,7 @@ def main() -> None:
     ap.add_argument("--previous", type=Path, default=Path("prev"))
     ap.add_argument("--out", type=Path, default=Path("dist"))
     ap.add_argument("--latest", type=Path, default=Path("latest"))
+    ap.add_argument("--no-rex", action="store_true", help="no APNIC REx lookups")
     args = ap.parse_args()
     i = args.inputs
     t0 = time.monotonic()
@@ -179,6 +181,17 @@ def main() -> None:
                     invalid_by_feed[feeds[fi]] += 1
         rows.append((parse(key[0]), key[1], key[0], st, detail or "", m.bit_count()))
     rows.sort()
+
+    # --- real holders of NIR-pool ASNs (APNIC REx) for the Invalid routes and their ROAs
+    rex_asns = set()
+    for (prefix, origin), (st, _) in states.items():
+        if st == "invalid":
+            afi, net, plen = parse(prefix)
+            rex_asns |= {origin} | {v.asn for v in vrps.covering(afi, net, plen) if v.asn}
+    rex_cache = holders_mod.read_rex_cache(args.previous / "holders_rex.json")
+    rex_doc, rex_stats = holders_mod.rex_resolve(holders, rex_asns, rex_cache, now,
+                                                 get=None if args.no_rex else holders_mod.rex_get)
+    timing["rex"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
 
     # --- invalid routes in detail
     invalids = []
@@ -286,9 +299,10 @@ def main() -> None:
               args.out / "loose_roas.json.gz")
     (args.out / "rov_alerts.json").write_text(json.dumps(alerts_doc, separators=(",", ":")) + "\n")
     (args.out / "rov_notify.json").write_text(json.dumps(notify_doc(alerts_doc), separators=(",", ":")) + "\n")
+    (args.out / "holders_rex.json").write_text(json.dumps(rex_doc, separators=(",", ":"), ensure_ascii=False) + "\n")
     for k, name in (("rov_routes", "rov_routes.tsv.gz"), ("rov_invalids", "rov_invalids.json.gz"),
                     ("loose_roas", "loose_roas.json.gz"), ("rov_alerts", "rov_alerts.json"),
-                    ("rov_notify", "rov_notify.json")):
+                    ("rov_notify", "rov_notify.json"), ("holders_rex", "holders_rex.json")):
         files[k] = {"asset": name, "bytes": (args.out / name).stat().st_size, "sha256": _sha256(args.out / name)}
     timing["write"] = round(time.monotonic() - t0 - sum(timing.values()), 1)
 
@@ -296,7 +310,7 @@ def main() -> None:
         "routes": len(states), "routes_by_state": dict(sorted(by_state.items())),
         "feed_entries_by_state": dict(sorted(entries_by_state.items())),
         "invalid_by_reason": dict(sorted(invalid_by_reason.items())),
-        "invalid_by_holder_check": dict(sorted(by_holder_check.items())),
+        "invalid_by_holder_check": dict(sorted(by_holder_check.items())), "rex": rex_stats,
         "invalid_by_feed": dict(sorted(invalid_by_feed.items())),
         "no_origin_entries": routes.no_origin, "vrps": len(vrps.vrps), "vrps_by_ta": vrps_by_ta,
         "loose": loose_counts,

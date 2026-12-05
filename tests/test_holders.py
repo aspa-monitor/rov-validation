@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pipeline.rov.holders import Holders, classify
+from pipeline.rov.holders import Holders, classify, rex_resolve
 
 STATS = """2|nro|20261205|9|19821213|20261204|+0000
 apnic|JP|asn|64500|2|20200101|allocated|ORG1|e-stats
@@ -52,6 +52,48 @@ class TestHolders(unittest.TestCase):
         self.assertEqual(c("203.0.113.0/24", 64510, "asn", [64500]), "unknown")
         full = classify(h, "192.0.2.0/24", 64510, "asn", [64500])
         self.assertEqual(full, {"same_holder": False, "roa_holder": False, "holder_check": "different_holder"})
+
+
+    def test_rex(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "stats"
+            p.write_text(STATS + "apnic|JP|asn|64521|1|20200101|allocated|A91A7381|e-stats\n"
+                                 "apnic|ID|asn|64522|1|20200101|allocated|A9186214|e-stats\n")
+            h = Holders.read(p)
+        answers = {64520: {"opaqueId": "ORG1", "registry": "apnic", "nir": "jpnic", "holderName": "Org One",
+                           "asns": ["AS64500-AS64501", "AS64520"]},
+                   64522: {"opaqueId": "A9186214", "registry": "apnic", "nir": "idnic", "holderName": "x",
+                           "asns": ["AS64522"]}}
+        calls = []
+
+        def get(a):
+            calls.append(a)
+            if a not in answers:
+                raise OSError("down")
+            return answers[a]
+
+        now = "2026-12-05T18:00:00+05:30"
+        # 64500 is not in a pool (never looked up); 64521's lookup fails; 64522 stays pooled (IDNIC)
+        doc, st = rex_resolve(h, [64500, 64520, 64521, 64522], {}, now, get=get, pause=0)
+        self.assertEqual(sorted(calls), [64520, 64521, 64522])
+        self.assertEqual(st, {"wanted": 3, "looked_up": 3, "errors": 1, "resolved": 1, "still_pooled": 1,
+                              "waiting": 0})
+        self.assertEqual(h.of_asn(64520), "ORG1")
+        self.assertIsNone(h.of_asn(64522))
+        self.assertEqual(classify(h, "192.0.2.0/24", 64520, "asn", [64510])["holder_check"], "same_holder")
+        self.assertEqual(doc["asns"]["64520"]["name"], "Org One")
+
+        # next hour: the cache answers, no lookups; a day later 64520 is looked up again, and REx is down
+        h2 = Holders(); h2.asn, h2._ranges, h2._starts = h.asn, h._ranges, h._starts
+        calls.clear()
+        rex_resolve(h2, [64520], doc, "2026-12-05T19:00:00+05:30", get=get, pause=0)
+        self.assertEqual((calls, h2.of_asn(64520)), ([], "ORG1"))
+        answers.pop(64520)
+        doc2, st = rex_resolve(h2, [64520], doc, "2026-12-06T19:00:00+05:30", get=get, pause=0)
+        self.assertEqual((calls, st["errors"], h2.of_asn(64520)), ([64520], 1, "ORG1"))   # the old answer is kept
+        # not needed for 7 days: dropped
+        doc3, _ = rex_resolve(h2, [], doc2, "2026-12-14T19:00:00+05:30", get=get, pause=0)
+        self.assertEqual(doc3["asns"], {})
 
 
 if __name__ == "__main__":
