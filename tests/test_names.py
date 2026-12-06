@@ -52,6 +52,24 @@ class TestNames(unittest.TestCase):
         self.assertEqual(names.name_of(descr("noc@example.net")), (None, "rdap"))
         self.assertEqual(names.name_of({**ORG, **descr("Other")}), ("Example Telecom Ltd", "rdap"))  # org first
 
+    def test_person_names_dropped(self):
+        person = lambda n: names.looks_like_person(n)
+        for n in ("Chengjie Guo", "Junxia Li", "HONG,GUANWAN", "Maria Dolores Sanabria Briones", "PE Brok-X",
+                  "IP Odintsov Stepan Vladimirovich", "FOP Danik Vyacheslav Evgenievich", "Netanel Cohen"):
+            self.assertTrue(person(n), n)
+        for n in ("BIZNET", "Police Bank Ltd", "IP Communications Ltd.", "ACEVILLE PTE.LTD.", "VODAFONE ESPANA S.A.U.",
+                  "Reseaux IP Europeens Network Coordination Centre (RIPE NCC)", "GOLD IP L.L.C-FZ",
+                  "Shanghai JiYao nettech Co.Ltd", "Fundación Centro Nacional de Innovación Tecnológica (CENIT)",
+                  "Massachusetts Institute of Technology", "Fiber@Home Global Limited"):
+            self.assertFalse(person(n), n)
+        # an "organisation" registrant that is a person: no name, also for a name cached before the check
+        reg = {"entities": [{"roles": ["registrant"], "vcardArray": vcard("Chengjie Guo", "org")}]}
+        self.assertEqual(names.name_of(reg), (None, "rdap"))
+        cache = {"schema_version": 1, "asns": {"64530": {"name": "Junxia Li", "rir": "ripencc", "src": "rdap",
+                                                         "checked": "2026-12-05T17:00:00+05:30"}}, "blocks": {}}
+        doc, _ = names.resolve(self.h, FINDINGS, cache, "2026-12-05T18:00:00+05:30", get=None)
+        self.assertIsNone(doc["asns"]["64530"]["name"])
+
     def test_block_of(self):
         self.assertEqual(names.block_of(self.h, "192.0.2.128/25"), ("apnic", "192.0.2.0/24"))
         self.assertEqual(names.block_of(self.h, "198.51.101.0/24"), ("ripencc", "198.51.100.0/24"))  # first CIDR

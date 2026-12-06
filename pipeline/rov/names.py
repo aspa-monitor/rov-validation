@@ -3,8 +3,9 @@
 For the portal (the signed-in /account/ page first): "announced by AS64511, held by Example Telecom", "the prefix's
 holder is Example Ltd". Only the registrant organisation's name is kept: an RDAP entity with role "registrant" and
 vCard kind "org" (src "rdap"); without one, the first line of the object's description when it looks like a name
-(src "rdap_descr": APNIC objects without an organisation carry the holder's name there). Contacts (people, roles,
-e-mail, phone, address) are never read into the cache.
+(src "rdap_descr": APNIC objects without an organisation carry the holder's name there). Registries hold private
+persons as "organisations" too, so a name that may be a person's (looks_like_person) is dropped: null. Contacts
+(people, roles, e-mail, phone, address) are never read into the cache.
 
   - ASes: every AS of an open finding (origin, `asns`, VRP ASes, upstreams), looked up as RDAP autnum at the RIR that
     delegated it (NRO stats). An APNIC NIR-pool AS takes REx's holder name when REx has one.
@@ -22,6 +23,7 @@ from __future__ import annotations
 import bisect
 import ipaddress
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -50,6 +52,45 @@ def rdap_get(registry: str, kind: str, query: str) -> dict:
                                  headers={"User-Agent": REX_USER_AGENT, "Accept": "application/rdap+json"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.load(r)
+
+
+# A name of two or more words is kept only with one of these (legal forms and words organisations use): RIPE NCC,
+# LACNIC and APNIC hold private persons as "organisations" (RIPE org-type OTHER), which RDAP gives as vCard kind org.
+# Some organisations without such a word lose their name too; that is the price of never showing a person's name.
+ORG_WORDS = frozenset("""
+ltd ltda limited llc llp lp inc incorporated corp corporation co company cie gmbh mbh ug haftungsbeschrankt ag kg se
+sa sl sas sarl srl srls spa sp scs oy oyj ab as asa aps bv nv plc ooo oao zao pao odo too tov jsc pjsc ojsc cjsc pty
+pvt kft zrt tarsasag doo sro ehf hf eood ood ead ad tbk pt cv sdn bhd kk jv ou uab mb eireli me epp fzco fze fz llc-fz
+fz-llc sociedad limitada anonim sirketi vereniging stichting verein ev
+network networks net telecom telekom telecomunicacoes telecomunicaciones telekomunikasyon telecommunication
+telecommunications telecoms communications communication comunicacao comunicacoes comunicaciones comms internet
+hosting host hosted cloud data datacenter technology technologies tecnologica tech systems system solutions solution
+services service servicos servicios informatica university universiti univeristy universitat universite universidad
+universidade universitaria academia academy college school instituto institute institut bank banks group holding
+holdings foundation fundacion fundación association society government ministry municipality county council city state
+national nacional authority autoridad board agency office department federal isp it ti digital media broadband
+bandwidth backbone online web wireless fiber fibre fibra cable cables cablenet mobile radio television televisión
+electric electronics energy hydro trading enterprise enterprises consulting consultant engineering development
+international global labs lab center centre centro red exchange ix ixp research club church hospital healthcare
+partners project business manufacturing express ventures assets brokers link banda larga division sucursal ptc pcs
+grid future telesoft infotech registration addresses block customer dinas kabupaten pte saic sau ca pqsc qsc wll spc
+com asociacion asociación multimidia multimídia
+""".split())
+ORG_STEMS = ("telecom", "telekom", "comunica", "communica", "network", "technolog", "informat", "univers", "multimed")
+PERSON_MARKERS = frozenset({"ip", "pe", "fop", "individual", "entrepreneur", "privatunternehmer"})   # sole proprietors
+
+
+def looks_like_person(name: str) -> bool:
+    """True for a name that may be a private person's: two or more words with no organisation word, or a sole
+    proprietor's business marker (IP, PE, FOP) with no organisation word."""
+    words = [w.lower() for w in re.split(r"[\s,()]+", name) if w.strip(".")]
+    tokens = [w.replace(".", "") for w in words]
+    parts = {x for w in words for x in [w.replace(".", "")] + w.split(".") if x}   # "PTE.LTD." -> pteltd, pte, ltd
+    if any(x in ORG_WORDS or x.startswith(ORG_STEMS) for x in parts):
+        return False
+    if any(t in PERSON_MARKERS for t in tokens):
+        return True
+    return len(tokens) >= 2 and all(re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", t) for t in tokens)
 
 
 def registrant_org(doc: dict) -> str | None:
@@ -85,12 +126,12 @@ def description_name(doc: dict) -> str | None:
 
 
 def name_of(doc: dict) -> tuple[str | None, str]:
-    """(name, src): the registrant organisation, else the description's first line."""
+    """(name, src): the registrant organisation, else the description's first line; None if it may be a person."""
     name = registrant_org(doc)
     if name:
-        return name, "rdap"
+        return (None if looks_like_person(name) else name), "rdap"
     name = description_name(doc)
-    return (name, "rdap_descr") if name else (None, "rdap")
+    return (name, "rdap_descr") if name and not looks_like_person(name) else (None, "rdap")
 
 
 def read_cache(path: Path) -> dict:
@@ -144,7 +185,9 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
             continue
         reg = hid.partition(":")[0]
         if hid in holders.pool_ids and rex.get(a, {}).get("name"):
-            entries["asns"][str(a)] = {"name": rex[a]["name"], "rir": reg, "src": "rex", "checked": rex[a]["checked"]}
+            name = rex[a]["name"]
+            entries["asns"][str(a)] = {"name": None if looks_like_person(name) else name, "rir": reg, "src": "rex",
+                                       "checked": rex[a]["checked"]}
             continue
         jobs[reg].append(("asns", str(a), "autnum", str(a)))
     blocks, block_jobs = set(), {r: [] for r in RDAP}
@@ -211,6 +254,8 @@ def resolve(holders: Holders, open_findings: list[dict], cache: dict, now: str, 
     for section in ("asns", "blocks"):
         keep = {}
         for k, v in entries[section].items():
+            if v.get("name") and looks_like_person(v["name"]):   # cached before the check existed
+                v = {**v, "name": None}
             if k in used[section]:
                 v = {**v, "used": now}
                 s = stats.get(v.get("rir"))

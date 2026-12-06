@@ -124,7 +124,14 @@ for that reason. In
 ## holder_names.json
 Names of the holders of every AS and prefix in an open ROV finding, for the portal (e.g. "announced by AS64511,
 held by Example Telecom"). Only the **registrant organisation's name** is kept: the RDAP entity with role
-`registrant` and vCard kind `org`. Never a person's name, and no contacts (e-mail, phone, address) at all.
+`registrant` and vCard kind `org`. No contacts (e-mail, phone, address) at all.
+
+**No person's name.** The registries also hold private persons as "organisations" (at RIPE NCC an organisation of
+type OTHER can be one person; RDAP gives it as kind `org`), so every name, from RDAP, REx or a description, also has
+to look like an organisation's: a name of two or more words is kept only if it contains a legal form or a word
+organisations use (Ltd, GmbH, S.A., FZCO, Telecom, Network, University, Bank, ...; list in `pipeline/rov/names.py`),
+and a sole proprietor's name (IP, PE, FOP) is never kept. Otherwise `name` is `null`. Some organisations with short
+names (e.g. "Bell Canada") lose their name too; that is the price of never publishing a person's name.
 - `asns`: `{"<asn>": {name, rir, src, checked, used}}` for each AS of an open finding (origin, `asns`, VRP ASes,
   upstreams), from RDAP autnum at the RIR that delegated it (`src` `rdap`). An APNIC NIR member's AS takes REx's
   holder name (`src` `rex`).
