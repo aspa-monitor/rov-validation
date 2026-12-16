@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T23:09:33+05:30",
+  "generated_at": "2026-12-16T23:21:48+05:30",
   "as_of": "2026-12-16T22:45:00+05:30",
   "inputs": {
     "ris_as_of": "2026-12-16T22:45:00+05:30",
@@ -105,7 +105,7 @@
       },
       "ripencc": {
         "wanted": 1242,
-        "looked_up": 10,
+        "looked_up": 0,
         "errors": 0,
         "named": 1087,
         "no_name": 155,
@@ -395,29 +395,29 @@
     }
   },
   "timing_seconds": {
-    "read_inputs": 8.8,
-    "validate": 48.1,
-    "rex": 1.9,
-    "alerts": 2.8,
-    "names": 7.5,
-    "loose": 6.2,
-    "write": 7.0
+    "read_inputs": 10.2,
+    "validate": 62.2,
+    "rex": 2.5,
+    "alerts": 3.1,
+    "names": 2.3,
+    "loose": 8.2,
+    "write": 6.5
   },
   "files": {
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
       "bytes": 5568344,
-      "sha256": "fc3444b8884d32dbf1ab2e2878fdfe0dc3e4e626eb7b22f94b0b83c76d4816a9"
+      "sha256": "0a97c246059a62066898d85aa6ba47066c0c8278678ad40c03deb688815cb495"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
       "bytes": 64333,
-      "sha256": "d1c98846cb888ceabf75ebb540368229358d7617a97dd13d336fe02e123d39ae"
+      "sha256": "cef704758237f73bbb2fed94f87ce51f6a3876875abb4f8c9e2680ce1c1885a0"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
-      "bytes": 1702680,
-      "sha256": "5f785d047e291a88f1da7960ce9d6d6345d683330bc776c65f37ec800a532644"
+      "bytes": 1702678,
+      "sha256": "8aec3a282109e9dc3b8e9d4e541166e43bf8bb99201a91f373dd8edd0c19df4b"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
@@ -432,12 +432,12 @@
     "holders_rex": {
       "asset": "holders_rex.json",
       "bytes": 46753,
-      "sha256": "f5c1539b9eb04ebe7ef727924f6f1ac4264143d32ddd42fc1d45a855d8b7b2da"
+      "sha256": "77dc3c216aaee59fa0cbd6880b347a024c8fcdb2764f2ee9d5b5ae2a3794a1c7"
     },
     "holder_names": {
       "asset": "holder_names.json",
       "bytes": 1069456,
-      "sha256": "63fca610d24b416966cd04e133015998c74ec2431238e9a884c040231911ad85"
+      "sha256": "ef7fb547ef908272de7d07f680b8933f8e2710e3555566f84ce2a312eadeb9bd"
     }
   }
 }
