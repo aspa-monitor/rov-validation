@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T12:19:27+05:30",
+  "generated_at": "2026-12-16T12:21:55+05:30",
   "as_of": "2026-12-16T11:45:00+05:30",
   "inputs": {
     "ris_as_of": "2026-12-16T11:45:00+05:30",
@@ -105,7 +105,7 @@
       },
       "ripencc": {
         "wanted": 1226,
-        "looked_up": 0,
+        "looked_up": 10,
         "errors": 0,
         "named": 1078,
         "no_name": 148,
@@ -397,28 +397,28 @@
   },
   "timing_seconds": {
     "read_inputs": 10.1,
-    "validate": 49.1,
-    "rex": 1.9,
-    "alerts": 2.7,
-    "names": 4.3,
-    "loose": 5.7,
-    "write": 4.7
+    "validate": 54.7,
+    "rex": 2.4,
+    "alerts": 2.9,
+    "names": 6.8,
+    "loose": 7.1,
+    "write": 5.7
   },
   "files": {
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
       "bytes": 5566584,
-      "sha256": "91563ff5cd4382870aaf79db0a756cb4b888a43b3cd0576a241f3576925f9e05"
+      "sha256": "376b8aa4bec3c1d34df5e960a7e64cade659afb84b39a0c238a99467bc10c95f"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
       "bytes": 66111,
-      "sha256": "b4929d6b4a948b9c720f42bb8f6aa80d5501211cd444251a698450a7a036cdef"
+      "sha256": "21d3d1c826fadeb9c2c7ecea2264915d8afd9d01bd9028ab7585695bebd1db0b"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
       "bytes": 1702368,
-      "sha256": "0bd18a1704b9afd65bacecb2735363fa20fa8fc1aaa2acfc7119fb13dcc36d8c"
+      "sha256": "09dabb14df4f47deeb85cb7f2126e9a59f891e34f057f78858f4f0d31ef55015"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
@@ -433,12 +433,12 @@
     "holders_rex": {
       "asset": "holders_rex.json",
       "bytes": 47362,
-      "sha256": "4506a6e4917d0b2b5b05608e04afc6e781be50ba9e2a33c5d36d258544d81cc1"
+      "sha256": "4c4c035b674ffdff5bf42345775705c6a826ac2c91e1dceac13acb53010b20a8"
     },
     "holder_names": {
       "asset": "holder_names.json",
-      "bytes": 1050765,
-      "sha256": "da548114dbf73049821b46189df2a4855c2ef302603898352f7839044418641d"
+      "bytes": 1049902,
+      "sha256": "3b48e89acab7de98f6d151778401e47b9b28de421803529b9a88ea0d32e71279"
     }
   }
 }
