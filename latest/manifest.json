@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T04:21:59+05:30",
+  "generated_at": "2026-12-19T04:38:17+05:30",
   "as_of": "2026-12-19T03:45:00+05:30",
   "inputs": {
     "ris_as_of": "2026-12-19T03:45:00+05:30",
@@ -97,7 +97,7 @@
       },
       "lacnic": {
         "wanted": 641,
-        "looked_up": 5,
+        "looked_up": 0,
         "errors": 0,
         "named": 593,
         "no_name": 48,
@@ -105,7 +105,7 @@
       },
       "ripencc": {
         "wanted": 1301,
-        "looked_up": 9,
+        "looked_up": 0,
         "errors": 0,
         "named": 1143,
         "no_name": 158,
@@ -393,11 +393,11 @@
     }
   },
   "timing_seconds": {
-    "read_inputs": 10.4,
-    "validate": 62.7,
-    "rex": 2.5,
-    "alerts": 3.3,
-    "names": 6.1,
+    "read_inputs": 11.1,
+    "validate": 64.3,
+    "rex": 2.7,
+    "alerts": 3.4,
+    "names": 0.2,
     "loose": 8.3,
     "write": 6.5
   },
@@ -405,17 +405,17 @@
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
       "bytes": 5567168,
-      "sha256": "25d15d6b0c5d728fde66eed03f52986bd930845763a60614877eac57ebe79663"
+      "sha256": "05b50d90bedb4dc8e47120196b894f22d229cc84a57215ea09039b8c20f1190e"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
       "bytes": 63246,
-      "sha256": "1b2cc023313947573abbfd253b09af0669da87749bcc1591fc64d09d48d33940"
+      "sha256": "bc1aa5cf15f9f158b7b410fcab87024c9516638a21d6fa63ce28d022ad2364ad"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
       "bytes": 1706907,
-      "sha256": "4fde2d4b334ddf93cafeed4674885c1015051f9c948b7dc3b42e343756576cc9"
+      "sha256": "4fad4377876588567b0780e96e283f9c1ec5d38c6d1f01b909e5e999258bfedc"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
@@ -430,12 +430,12 @@
     "holders_rex": {
       "asset": "holders_rex.json",
       "bytes": 44598,
-      "sha256": "58c0d79f75ce9aa7a9f8636199d2f641e631f872c427fe02feb3283bfb22c08b"
+      "sha256": "2a18db7dc1dec727a4308bd61559caea527e4451134fabc5ec3ec539ad592418"
     },
     "holder_names": {
       "asset": "holder_names.json",
       "bytes": 1073471,
-      "sha256": "2e8ad4e056afd6be0556428098605261ecc496802ae30e27c57e32885617ddf1"
+      "sha256": "7d428b79480686ff7ba75735944e48d8e4078e54ab1cc9d972172214e1020460"
     }
   }
 }
