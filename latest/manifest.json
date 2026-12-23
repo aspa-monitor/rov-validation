@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T04:24:05+05:30",
-  "as_of": "2026-12-24T03:45:00+05:30",
+  "generated_at": "2026-12-24T05:21:46+05:30",
+  "as_of": "2026-12-24T04:45:00+05:30",
   "inputs": {
-    "ris_as_of": "2026-12-24T03:45:00+05:30",
-    "rpki_as_of": "2026-12-24T04:03:22+05:30",
+    "ris_as_of": "2026-12-24T04:45:00+05:30",
+    "rpki_as_of": "2026-12-24T05:03:18+05:30",
     "feeds": [
       "rrc00_AS7018",
       "rrc00_AS3549",
@@ -39,32 +39,32 @@
   },
   "feeds_total": 19,
   "counts": {
-    "routes": 1419280,
+    "routes": 1419354,
     "routes_by_state": {
-      "invalid": 4415,
-      "notfound": 367505,
-      "valid": 635398,
-      "valid_by_max_length": 411962
+      "invalid": 4414,
+      "notfound": 367652,
+      "valid": 635375,
+      "valid_by_max_length": 411913
     },
     "feed_entries_by_state": {
-      "invalid": 7079,
-      "notfound": 5480272,
-      "valid": 15263381
+      "invalid": 7082,
+      "notfound": 5480313,
+      "valid": 15262953
     },
     "invalid_by_reason": {
       "asn": 2315,
-      "length": 2100
+      "length": 2099
     },
     "invalid_by_holder_check": {
       "different_holder": 821,
-      "length": 2100,
+      "length": 2099,
       "same_holder": 71,
       "sibling_as": 769,
       "unknown": 654
     },
     "rex": {
       "wanted": 197,
-      "looked_up": 179,
+      "looked_up": 0,
       "errors": 0,
       "resolved": 144,
       "still_pooled": 53,
@@ -73,7 +73,7 @@
     "names": {
       "afrinic": {
         "wanted": 172,
-        "looked_up": 3,
+        "looked_up": 0,
         "errors": 0,
         "named": 160,
         "no_name": 12,
@@ -81,80 +81,80 @@
       },
       "apnic": {
         "wanted": 999,
-        "looked_up": 1,
+        "looked_up": 0,
         "errors": 0,
         "named": 951,
         "no_name": 50,
         "waiting": 0
       },
       "arin": {
-        "wanted": 638,
-        "looked_up": 4,
+        "wanted": 643,
+        "looked_up": 2,
         "errors": 0,
-        "named": 630,
+        "named": 635,
         "no_name": 8,
         "waiting": 0
       },
       "lacnic": {
-        "wanted": 748,
-        "looked_up": 12,
+        "wanted": 749,
+        "looked_up": 7,
         "errors": 0,
         "named": 693,
-        "no_name": 55,
+        "no_name": 56,
         "waiting": 0
       },
       "ripencc": {
-        "wanted": 1404,
-        "looked_up": 1,
+        "wanted": 1405,
+        "looked_up": 5,
         "errors": 0,
-        "named": 1225,
+        "named": 1226,
         "no_name": 179,
         "waiting": 0
       }
     },
     "invalid_by_feed": {
-      "route-views.napafrica_AS30844": 1169,
-      "route-views.napafrica_AS37468": 165,
+      "route-views.napafrica_AS30844": 1171,
+      "route-views.napafrica_AS37468": 167,
       "route-views2_AS11537": 16,
-      "route-views8_AS151704": 8,
+      "route-views8_AS151704": 9,
       "route-views8_AS174": 2,
       "rrc00_AS3333": 10,
       "rrc00_AS3549": 72,
       "rrc00_AS4608": 44,
       "rrc00_AS7018": 44,
-      "rrc01_AS3257": 184,
-      "rrc03_AS6453": 78,
-      "rrc06_AS4777": 1793,
+      "rrc01_AS3257": 185,
+      "rrc03_AS6453": 77,
+      "rrc06_AS4777": 1792,
       "rrc23_AS3491": 27,
       "rrc25_AS1221": 6,
-      "rrc26_AS200612": 3461
+      "rrc26_AS200612": 3460
     },
     "no_origin_entries": 3173,
-    "vrps": 1052643,
+    "vrps": 1052654,
     "vrps_by_ta": {
       "afrinic": 32076,
       "apnic": 306854,
-      "arin": 281914,
-      "lacnic": 47151,
-      "ripencc": 384648
+      "arin": 281920,
+      "lacnic": 47153,
+      "ripencc": 384651
     },
     "loose": {
       "vrps_by_status": {
-        "exact": 908926,
-        "exposed": 83995,
-        "tight": 19702,
-        "unannounced": 35461
+        "exact": 908932,
+        "exposed": 83990,
+        "tight": 19703,
+        "unannounced": 35470
       },
-      "exact_unannounced": 229207,
-      "loose": 119456,
-      "loose_asns": 20902,
-      "loose_with_aspa": 17111,
+      "exact_unannounced": 229237,
+      "loose": 119460,
+      "loose_asns": 20904,
+      "loose_with_aspa": 17114,
       "loose_by_ta": {
-        "afrinic": 4122,
-        "apnic": 24261,
-        "arin": 32740,
-        "lacnic": 13998,
-        "ripencc": 44335
+        "afrinic": 4121,
+        "apnic": 24265,
+        "arin": 32743,
+        "lacnic": 13999,
+        "ripencc": 44332
       },
       "loose_by_cc": {
         "AD": 6,
@@ -184,7 +184,7 @@
         "BN": 7,
         "BO": 73,
         "BQ": 5,
-        "BR": 7236,
+        "BR": 7237,
         "BS": 12,
         "BT": 39,
         "BW": 20,
@@ -247,7 +247,7 @@
         "IE": 151,
         "IL": 979,
         "IM": 4,
-        "IN": 5108,
+        "IN": 5111,
         "IQ": 74,
         "IR": 778,
         "IS": 45,
@@ -314,7 +314,7 @@
         "PG": 8,
         "PH": 612,
         "PK": 485,
-        "PL": 821,
+        "PL": 817,
         "PR": 95,
         "PS": 112,
         "PT": 264,
@@ -324,7 +324,7 @@
         "RE": 19,
         "RO": 605,
         "RS": 119,
-        "RU": 1945,
+        "RU": 1946,
         "RW": 11,
         "SA": 122,
         "SB": 5,
@@ -361,33 +361,33 @@
         "TZ": 34,
         "UA": 559,
         "UG": 13,
-        "US": 39682,
+        "US": 39685,
         "UY": 63,
         "UZ": 48,
         "VC": 9,
         "VE": 327,
         "VG": 38,
         "VI": 11,
-        "VN": 721,
+        "VN": 722,
         "VU": 70,
         "WS": 3,
-        "ZA": 1063,
+        "ZA": 1062,
         "ZM": 7,
         "ZW": 9,
         "ZZ": 688
       }
     },
     "alerts": {
-      "open": 6831,
+      "open": 6834,
       "open_by_kind": {
-        "forged": 1500,
-        "invalid": 4410,
-        "lost": 921
+        "forged": 1502,
+        "invalid": 4414,
+        "lost": 918
       },
-      "open_asns": 1932,
-      "events": 19235,
-      "opened": 8,
-      "cleared": 7,
+      "open_asns": 1935,
+      "events": 19254,
+      "opened": 11,
+      "cleared": 8,
       "waiting": 0,
       "feeds_changed": false,
       "rpki_unstable": [],
@@ -395,49 +395,49 @@
     }
   },
   "timing_seconds": {
-    "read_inputs": 9.2,
-    "validate": 53.2,
-    "rex": 97.4,
-    "alerts": 3.0,
-    "names": 15.4,
-    "loose": 7.0,
-    "write": 5.7
+    "read_inputs": 10.7,
+    "validate": 63.8,
+    "rex": 2.5,
+    "alerts": 3.2,
+    "names": 5.7,
+    "loose": 8.3,
+    "write": 6.6
   },
   "files": {
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
-      "bytes": 5575630,
-      "sha256": "4d0913ae315d1b260b04f8c1bfe891ef84dea3e74f91bc13278a68c2a8d143f2"
+      "bytes": 5575473,
+      "sha256": "c7e7029c886eb7833d346ae8b15f427efe1d9fb78b2981b58e3c85a3fcd77c07"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
-      "bytes": 61588,
-      "sha256": "8648bc46869abbc672080e590de6a50ab3dbedd95447ef293a6fa406eb402dfd"
+      "bytes": 61550,
+      "sha256": "bcb37a1334812d2426bd850d4b7da48228e0e698f8d40d4e8f385f271369577b"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
-      "bytes": 1710332,
-      "sha256": "29895626a5b25309cc2a835d4dee90d985f6bc21e00a00eb36836640a5eb293e"
+      "bytes": 1710410,
+      "sha256": "08bb20f673118aa1fc5451097cefb9f34216c56c12f3108d53ab4f5146a5f45b"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
-      "bytes": 11690482,
-      "sha256": "9f0557215f1e7cd8c74d1d3072613cac9353c47c6cbe22c33a0813271355270f"
+      "bytes": 11702497,
+      "sha256": "56a3f4739eba4786dcd89807190f43072e2c732999c625f7a0c98186963ba839"
     },
     "rov_notify": {
       "asset": "rov_notify.json",
-      "bytes": 2398505,
-      "sha256": "47171e4a7b11b9dcb88469fdf988870a691637d545d8b28f5e7a0df99383639c"
+      "bytes": 2389463,
+      "sha256": "90c39877fdac27cbfc1e28103119c00b66398d410f3644a157abfa911023f621"
     },
     "holders_rex": {
       "asset": "holders_rex.json",
       "bytes": 39849,
-      "sha256": "730387513d32a70237ac23c351eb97a56e2c62fb52847c5239a9d54be424b8d7"
+      "sha256": "5ec292c4a5d72d25ccf373794b6386adc75b0df6ce31bcc1ba02a253022d6b82"
     },
     "holder_names": {
       "asset": "holder_names.json",
-      "bytes": 1020896,
-      "sha256": "5b035776f9adf45096ac5537eb5d994ac22cb8fae1ad8ac58ae9d6d03ee5dc5a"
+      "bytes": 1021567,
+      "sha256": "20d5286e1dc313cece5872ac721716476fce9cb12171220a99e5f8efa7625346"
     }
   }
 }
