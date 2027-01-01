@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T15:21:39+05:30",
+  "generated_at": "2027-01-01T15:48:20+05:30",
   "as_of": "2027-01-01T14:45:00+05:30",
   "inputs": {
     "ris_as_of": "2027-01-01T14:45:00+05:30",
@@ -89,7 +89,7 @@
       },
       "arin": {
         "wanted": 555,
-        "looked_up": 4,
+        "looked_up": 0,
         "errors": 0,
         "named": 547,
         "no_name": 8,
@@ -97,7 +97,7 @@
       },
       "lacnic": {
         "wanted": 306,
-        "looked_up": 3,
+        "looked_up": 0,
         "errors": 0,
         "named": 293,
         "no_name": 13,
@@ -105,7 +105,7 @@
       },
       "ripencc": {
         "wanted": 1063,
-        "looked_up": 10,
+        "looked_up": 19,
         "errors": 0,
         "named": 986,
         "no_name": 77,
@@ -395,29 +395,29 @@
     }
   },
   "timing_seconds": {
-    "read_inputs": 9.2,
-    "validate": 55.1,
-    "rex": 2.3,
-    "alerts": 1.9,
-    "names": 9.6,
-    "loose": 8.3,
-    "write": 5.6
+    "read_inputs": 8.5,
+    "validate": 44.4,
+    "rex": 2.0,
+    "alerts": 1.4,
+    "names": 12.0,
+    "loose": 5.6,
+    "write": 4.5
   },
   "files": {
     "rov_routes": {
       "asset": "rov_routes.tsv.gz",
       "bytes": 5579692,
-      "sha256": "518cb28ae6bc50e71039b375a70729d5818e4a51395488c6e9bbc24933d4f879"
+      "sha256": "8cd3f31fa4febecfc277e352e82173841acbca3688e2214dad8359e6c93f44c0"
     },
     "rov_invalids": {
       "asset": "rov_invalids.json.gz",
-      "bytes": 62781,
-      "sha256": "32464d756e8885cce4884856203ca00d3a7b7b903fbaa26a80c46fbd9a2f5ed6"
+      "bytes": 62780,
+      "sha256": "35ed86a69c8653f360f608cb7faaf8d869f2347021570865559031cd436e2a6a"
     },
     "loose_roas": {
       "asset": "loose_roas.json.gz",
       "bytes": 1713197,
-      "sha256": "2b3b479f29f1e832f8d25de1079ed27f9b3ef7fcfd3beff34f436af6b14725fe"
+      "sha256": "9bf72bbb69536dcd66df2aa2f43ffd1df3f233adfdbfdc0af7fbd35afb5e26c2"
     },
     "rov_alerts": {
       "asset": "rov_alerts.json",
@@ -432,12 +432,12 @@
     "holders_rex": {
       "asset": "holders_rex.json",
       "bytes": 32228,
-      "sha256": "5cff365909f7a8e738fce1ce087629cd27a643d1fcde0af43a947c536349c51d"
+      "sha256": "acfe563a26e259014db3a46a9ebc5f6b2b55f976d97010213dd75e9d196a1f06"
     },
     "holder_names": {
       "asset": "holder_names.json",
       "bytes": 662588,
-      "sha256": "36a037944ddd76b5ff068a310cf9c7893fbe891aa3534af89ca56291f8911787"
+      "sha256": "0c7b63770dcc429d991b59f8f00fd32543a0598d381cc6608d924c3e652329ab"
     }
   }
 }
